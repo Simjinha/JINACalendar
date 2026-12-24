@@ -209,6 +209,18 @@ class FlowTest {
         assertEquals(listOf(-4, -8, 41, 12), listOf(w.temp, w.feels, w.humidity, w.wind)); assertEquals("눈", w.label); assertEquals(2, w.hours.size); assertEquals(LocalDate.parse("2026-12-25"), w.days[1].d); assertEquals(-10, w.days[0].lo); assertEquals(88, w.days[0].rain)
     }
 
+    /** 실제 날씨 서버. LIVE=1 일 때만 */
+    @Test fun weatherLive() {
+        org.junit.Assume.assumeTrue(System.getenv("LIVE") == "1")
+        val repo = kr.nago.calendar.weather.WeatherRepo; var ok = false
+        repo.now = null; var tries = 0
+        while (!ok && tries++ < 3) { val l = java.util.concurrent.CountDownLatch(1); repo.refresh(true) { ok = it; l.countDown() }; l.await(30, java.util.concurrent.TimeUnit.SECONDS) }
+        val w = repo.now; assertNotNull(repo.error, w); println("실제 날씨: ${w!!.place} ${w.temp}° ${w.label} 체감 ${w.feels}° 습도 ${w.humidity}% 바람 ${w.wind} 오늘 ${w.today()} 시간 ${w.hours.size} 날 ${w.days.size}")
+        assertEquals(7, w.days.size); assertEquals(168, w.hours.size); assertNotNull(w.today(w.days[0].d)); assertTrue(w.temp in -40..45)
+        repo.now = null; repo.init(app); assertEquals(w.temp, repo.now!!.temp) // 저장했다가 다시 읽기
+        for (q in listOf("수원", "속초", "Tokyo")) { val r = repo.search(q); println("$q → " + r.joinToString { "${it.name}(${it.area})" }); assertTrue(q, r.isNotEmpty()) }
+    }
+
     /** 보낸 파일을 그대로 다시 열어 가져온다 */
     @Test fun shareAndImport() {
         Store.put(ev("s", today.plusDays(2), "18:30", rep = Rep.WEEKLY).copy(scope = Scope.SHARED, memo = "2번 출구, 우산"))
