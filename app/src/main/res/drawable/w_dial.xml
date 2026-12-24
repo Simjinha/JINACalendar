@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tools/widget_layouts.py 가 만든 파일 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="200dp" android:height="200dp" android:viewportWidth="200" android:viewportHeight="200"><path android:pathData="M0,0h200v200h-200z" android:fillColor="#00000000"/></vector>

@@ -1,0 +1,3 @@
+-keepattributes SourceFile,LineNumberTable
+-dontobfuscate
+-dontwarn org.jetbrains.annotations.**

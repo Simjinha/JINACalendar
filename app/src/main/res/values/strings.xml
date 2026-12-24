@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tools/widget_layouts.py 가 만든 파일 -->
+<resources>
+  <string name="app">나고캘린더</string>
+  <string name="music_service">나고캘린더 뮤직 컨트롤</string>
+  <string name="widget_all">나고 올인원</string>
+  <string name="widget_all_desc">시계, 날씨, 달력, 할일, 뮤직을 한 번에</string>
+  <string name="widget_clock">나고 시계·날씨</string>
+  <string name="widget_clock_desc">시계와 날씨, 이번 주 예보</string>
+  <string name="widget_month">나고 달력</string>
+  <string name="widget_month_desc">한 달 달력. 날짜를 누르면 그날 할일</string>
+  <string name="widget_todo">나고 할일</string>
+  <string name="widget_todo_desc">오늘과 앞으로의 할일. 눌러서 체크</string>
+  <string name="widget_music">나고 뮤직</string>
+  <string name="widget_music_desc">재생 중인 음악 조작</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- tools/widget_layouts.py 가 만든 파일 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="200dp" android:minHeight="120dp" android:targetCellWidth="4" android:targetCellHeight="3"
+    android:minResizeWidth="180dp" android:minResizeHeight="100dp"
+    android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_loading"
+    android:previewImage="@drawable/preview_todo" android:description="@string/widget_todo_desc"
+    android:configure="kr.nago.calendar.ui.WidgetConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional" android:widgetCategory="home_screen"/>

@@ -1,0 +1,149 @@
+package kr.nago.calendar
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.util.SizeF
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ListView
+import kr.nago.calendar.data.Cat
+import kr.nago.calendar.data.Event
+import kr.nago.calendar.data.Prefs
+import kr.nago.calendar.data.Rep
+import kr.nago.calendar.data.Scope
+import kr.nago.calendar.data.Store
+import kr.nago.calendar.music.Music
+import kr.nago.calendar.theme.Style
+import kr.nago.calendar.ui.*
+import kr.nago.calendar.weather.Weather
+import kr.nago.calendar.weather.WeatherRepo
+import kr.nago.calendar.widget.Scene
+import kr.nago.calendar.widget.TodoFactory
+import kr.nago.calendar.widget.Widgets
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+
+/** 화면과 위젯을 그림 파일로 남긴다. 결과는 -Dshots 폴더 */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = App::class, qualifiers = "ko-rKR-w400dp-h860dp-420dpi")
+class ShotTest {
+    private val out = File(System.getProperty("shots") ?: "build/shots").apply { mkdirs() }
+    private val only = (System.getProperty("only") ?: "").split(",").filter { it.isNotBlank() }
+    private fun want(n: String) = only.isEmpty() || only.any { n.startsWith(it) }
+    private fun save(n: String, b: Bitmap) = File(out, "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    @Before fun seed() {
+        android.os.SystemClock.setCurrentTimeMillis(java.time.LocalDate.now().atTime(16, 5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val t = LocalDate.now(); val m = YearMonth.now(); var n = 0L
+        fun e(title: String, cat: Cat, s: LocalDate, rep: Rep? = null, end: LocalDate? = null, time: String? = null, scope: Scope = Scope.MINE, done: Boolean = false, memo: String = "") =
+            Event("s${n++}", title, cat, s, end, time?.let(LocalTime::parse), rep, null, memo, if (done) mapOf((if (rep != null) s.toString() else "once") to true) else emptyMap(), n = n, scope = scope)
+        val list = listOf(
+            e("월세", Cat.MONEY, m.atDay(5), Rep.MONTHLY, done = true), e("관리비", Cat.MONEY, m.atDay(27), Rep.MONTHLY), e("적금", Cat.MONEY, m.atDay(25), Rep.MONTHLY), e("카드값", Cat.MONEY, m.atDay(14), Rep.MONTHLY, done = true),
+            e("주간 회의", Cat.WORK, m.atDay(1).with(java.time.DayOfWeek.MONDAY).plusWeeks(1), Rep.WEEKLY, time = "10:00"), e("보고서 마감", Cat.WORK, t, time = "18:00", memo = "초안 먼저 보내기"),
+            e("세탁소 들르기", Cat.ME, t), e("비타민 주문", Cat.ME, t, done = true), e("요가", Cat.ME, t.minusDays(3), Rep.WEEKLY, time = "19:30"), e("캠핑", Cat.ME, t.plusDays(1), end = t.plusDays(3), scope = Scope.SHARED),
+            e("치과", Cat.ME, t.minusDays(2)), e("연차", Cat.WORK, t.plusDays(7)), e("저녁 약속", Cat.ME, t.plusDays(5), time = "19:00", scope = Scope.SHARED), e("보험", Cat.MONEY, m.atDay(10), Rep.MONTHLY, done = true), e("책 반납", Cat.ME, m.atDay(16), done = true), e("워크숍", Cat.WORK, m.atDay(8), end = m.atDay(10), done = true),
+        )
+        Store.merge(list)
+        val now = java.time.LocalDateTime.now().withMinute(0).withSecond(0).withNano(0)
+        val codes = listOf(3, 0, 61, 71, 2, 95, 45)
+        WeatherRepo.now = Weather("서울", System.currentTimeMillis(), 23, 21, 48, 9, 3, true, (0..30).map { Weather.Hour(now.plusHours(it.toLong()), 20 - it % 7, codes[it / 4 % 7], it * 7 % 80) },
+            (0..6).map { Weather.Day(t.plusDays(it.toLong()), 26 - it, 14 - it, codes[it], it * 13) })
+        val art = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888); Canvas(art).apply { drawPaint(android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 256f, 256f, 0xFF6B7FD7.toInt(), 0xFFF2A6B8.toInt(), android.graphics.Shader.TileMode.CLAMP) }); drawCircle(150f, 110f, 60f, android.graphics.Paint().apply { color = 0x66FFFFFF }) }
+        Music.track = Music.Track("Focus Space", "Ambient Sounds", art, "음악", "x", true, 214000)
+    }
+
+    private fun shot(n: String, a: Activity) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(700))
+        val v = a.window.decorView; val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); save(n, b)
+    }
+    private fun open(style: Style, mode: String, i: Intent = Intent()): MainActivity {
+        Prefs.style = style.key; Prefs.mode = mode
+        return Robolectric.buildActivity(MainActivity::class.java, i).setup().get()
+    }
+
+    @Test fun screens() {
+        for (s in Style.entries) for (mode in listOf("light", "dark")) for (t in MainActivity.Tab.entries) {
+            val n = "app-${s.key}-$mode-${t.name.lowercase()}"; if (!want(n)) continue
+            val a = open(s, mode, Intent().putExtra("tab", t.name)); shot(n, a); a.finish()
+        }
+    }
+
+    /** 작은 폰, 큰 글자, 가로, 태블릿, 6주짜리 달 */
+    private fun odd(n: String, s: Style, mode: String, scale: Float = 1f) {
+        if (!want("x-$n")) return
+        RuntimeEnvironment.setFontScale(scale)
+        for (t in MainActivity.Tab.entries) { val a = open(s, mode, Intent().putExtra("tab", t.name)); if (t == MainActivity.Tab.CAL) { a.viewMonth = YearMonth.of(2027, 5); a.viewDay = LocalDate.of(2027, 5, 31); a.go(t) }; shot("x-$n-${t.name.lowercase()}", a); a.finish() }
+        for ((k, f) in listOf<Pair<String, MainActivity.() -> Unit>>("form" to { formSheet(Store.find("s1")!!, LocalDate.now().withDayOfMonth(27)) }, "weather" to { weatherSheet() })) { val a = open(s, mode); a.f(); shot("x-$n-$k", a); a.finish() }
+    }
+    @Test @Config(qualifiers = "ko-rKR-w320dp-h568dp-xhdpi") fun oddSmall() = odd("small", Style.NEU, "light")
+    /** 갤럭시 기본 폭 */
+    @Test @Config(qualifiers = "ko-rKR-w360dp-h780dp-xxhdpi") fun odd360() = odd("360", Style.PLANNER, "dark")
+    @Test fun oddFont() = odd("font", Style.PLANNER, "light", 1.4f)
+    @Test @Config(qualifiers = "ko-rKR-w860dp-h400dp-land-420dpi") fun oddLand() = odd("land", Style.KPI, "dark")
+    @Test @Config(qualifiers = "ko-rKR-w800dp-h1100dp-xhdpi") fun oddTablet() = odd("tablet", Style.SMOKE, "light")
+
+    /** 시트와 창 */
+    @Test fun sheets() {
+        val day = LocalDate.now()
+        val all = linkedMapOf<String, MainActivity.() -> Unit>(
+            "quick" to { quickSheet(day) }, "form" to { formSheet(Store.find("s1")!!, day.withDayOfMonth(27)) }, "formnew" to { formSheet(Event("", "", start = day), day, true) }, "day" to { daySheet(day) },
+            "theme" to { themeSheet() }, "weather" to { weatherSheet() }, "date" to { dateSheet("시작일", day) {} }, "time" to { timeSheet(LocalTime.of(15, 30)) {} }, "place" to { placeSheet() }, "music" to { musicGuide() },
+        )
+        for ((s, mode) in listOf(Style.PLANNER to "light", Style.NEU to "light", Style.SMOKE to "dark", Style.KPI to "dark")) for ((name, f) in all) {
+            val n = "s-${s.key}-$mode-$name"; if (!want(n)) continue
+            val a = open(s, mode); a.f()
+            if (name == "quick") { Shadows.shadowOf(Looper.getMainLooper()).idle(); find<android.widget.EditText>(a.window.decorView)!!.setText("내일 병원 10시") }
+            shot(n, a); a.finish()
+        }
+        for (s in listOf(Style.PLANNER, Style.KPI)) {
+            val n = "c-${s.key}"; if (!want(n)) continue
+            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", 80, false)
+            shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 5)).setup().get())
+            shot("p-${s.key}", Robolectric.buildActivity(kr.nago.calendar.ui.PopupActivity::class.java, Intent().putExtra("list", true)).setup().get())
+        }
+    }
+    private inline fun <reified T : View> find(v: View): T? = search(v, T::class.java)
+    private fun <T : View> search(v: View, c: Class<T>): T? = if (c.isInstance(v)) c.cast(v) else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { search(g.getChildAt(it), c) } }
+
+    @Test fun widgets() {
+        val app = RuntimeEnvironment.getApplication(); val m = AppWidgetManager.getInstance(app); val sh = Shadows.shadowOf(m)
+        for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) for (analog in listOf(false, true)) {
+            if (analog && !k.clock) continue
+            val n = "w-${s.key}-$mode-${k.cls.simpleName.lowercase().removeSuffix("widget")}${if (analog) "-analog" else ""}"; if (!want(n)) continue
+            Prefs.style = s.key; Prefs.mode = mode
+            val id = 100 + i; Prefs.setWidget(id, "", "", 100, analog)
+            val box = SizeF(k.w.toFloat(), k.h.toFloat()); val d = app.resources.displayMetrics.density
+            val w = (box.width * d).toInt(); val h = (box.height * d).toInt()
+            val v = Scene(app, k, id, box).build().apply(app, FrameLayout(app))
+            if (k.todo) {
+                val f = TodoFactory(app, id); f.onDataSetChanged()
+                val list = v.findViewById<ListView>(R.id.todo_list)
+                list.adapter = object : android.widget.BaseAdapter() {
+                    override fun getCount() = f.count; override fun getItem(p: Int) = p; override fun getItemId(p: Int) = p.toLong()
+                    override fun getView(p: Int, c: View?, parent: ViewGroup) = f.getViewAt(p)!!.apply(app, parent)
+                }
+            }
+            // TextClock은 창에 붙어야 시각을 쓴다
+            val host = Robolectric.buildActivity(Activity::class.java).setup().get(); host.setContentView(FrameLayout(host).apply { addView(v, FrameLayout.LayoutParams(w, h)) })
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); save(n, b)
+        }
+    }
+}
