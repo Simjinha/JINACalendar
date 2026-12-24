@@ -146,8 +146,8 @@ class MainActivity : Base() {
         if (list.isEmpty()) { toast("가져올 일정이 없는 파일이에요."); return }
         val same = list.count { Store.find(it.id) != null }
         sheet { sh ->
-            add(kit.text("일정 ${list.size}개 가져오기", 21f, 700))
-            add(kit.text(if (same > 0) "이미 있는 ${same}개는 파일의 내용으로 바뀌어요. 나머지는 그대로 있어요." else "지금 있는 일정은 그대로 두고 더해요.", 15f, 400, kit.p.soft), t = kit.dp(8))
+            add(kit.title("Import", 24f))
+            add(kit.text("일정 ${list.size}개를 가져와요. " + if (same > 0) "이미 있는 ${same}개는 파일의 내용으로 바뀌어요. 나머지는 그대로 있어요." else "지금 있는 일정은 그대로 두고 더해요.", 15f, 400, kit.p.soft), t = kit.dp(8))
             list.take(6).forEach { e -> add(kit.item(null, e.title, listOfNotNull(e.start.toString(), e.repeat?.label).joinToString(" · "), kit.tag(e.cat))) }
             if (list.size > 6) add(kit.text("외 ${list.size - 6}개", 14f, 400, kit.p.soft))
             add(kit.row { add(kit.button("취소") { sh.close() }, 0, WRAP, 1f, r = kit.dp(10)); add(kit.button("가져오기", true) { sh.close(); Store.merge(list); toast("일정 ${list.size}개를 가져왔어요.") }, 0, WRAP, 1.6f) }, t = kit.dp(16))

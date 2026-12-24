@@ -24,10 +24,12 @@ import kotlin.math.min
 enum class Look { RAISED, BUTTON, PRESSED, FLAT }
 
 object Fonts {
+    /** 큰 영어 제목과 숫자에 쓰는 굵기 자리(Outfit). 한글이 없으므로 영어와 숫자에만 */
+    const val TITLE = 1000
     private val m = HashMap<Int, Typeface>()
     fun get(ctx: Context, w: Int): Typeface = synchronized(m) {
-        val f = if (w >= 700) "Bold" else if (w >= 500) "SemiBold" else "Regular"
-        m.getOrPut(f.hashCode()) { runCatching { Typeface.createFromAsset(ctx.applicationContext.assets, "fonts/Pretendard-$f.otf") }.getOrDefault(Typeface.DEFAULT) }
+        val f = if (w >= TITLE) "Outfit" else if (w >= 700) "Bold" else if (w >= 500) "SemiBold" else "Regular"
+        m.getOrPut(f.hashCode()) { runCatching { Typeface.createFromAsset(ctx.applicationContext.assets, if (w >= TITLE) "fonts/Outfit-SemiBold.ttf" else "fonts/Pretendard-$f.otf") }.getOrDefault(Typeface.DEFAULT) }
     }
 }
 
@@ -40,13 +42,17 @@ class Pen(val ctx: Context, val p: Palette, val d: Float = ctx.resources.display
     /** 그림자 깊이. 둘레가 좁은 위젯 그림에서는 줄여서 잘리지 않게 한다 */
     var depth = 1f
 
+    /** 비치는 위젯에서 글자 둘레에 까는 옅은 그림자 색. 0이면 없음 */
+    var halo = 0
+
     fun dp(v: Float) = v * d
     fun dp(v: Int) = v * d
 
     // ── 글자 ──
     fun type(size: Float, weight: Int, color: Int = p.ink): TextPaint = tp.apply {
         reset(); isAntiAlias = true; isSubpixelText = true; typeface = Fonts.get(ctx, weight); textSize = size; this.color = color
-        letterSpacing = if (size > 20 * d) -.025f else -.015f
+        letterSpacing = if (weight >= Fonts.TITLE) -.01f else if (size > 20 * d) -.025f else -.015f
+        if (halo != 0 && (color or (0xFF shl 24)).let { it == p.ink || it == p.soft || it == p.sun || it == p.sat }) setShadowLayer(3f * d, 0f, .5f * d, halo)
     }
     fun width(s: String, size: Float, weight: Int) = type(size, weight).measureText(s)
 
@@ -84,17 +90,6 @@ class Pen(val ctx: Context, val p: Palette, val d: Float = ctx.resources.display
             q.shader = RadialGradient(0f, 0f, rx, intArrayOf(a, Theme.alpha(a, .55f), Theme.alpha(a, 0f)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(0f, 0f, rx, q); q.shader = null; c.restore()
         }
-    }
-
-    /** 위젯 바탕: 둥근 모서리로 자른 하늘과 테두리 */
-    fun skyPanel(c: Canvas, w: Float, h: Float, radius: Float, alpha: Float) {
-        val b = Bitmap.createBitmap(maxOf(1, w.toInt() / 4), maxOf(1, h.toInt() / 4), Bitmap.Config.ARGB_8888)
-        val k = Canvas(b); k.scale(b.width / w, b.height / h); Pen(ctx, p, d).sky(k, w, h, 1f)
-        val sh = android.graphics.BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        sh.setLocalMatrix(android.graphics.Matrix().apply { setScale(w / b.width, h / b.height) })
-        val q = fill(Color.BLACK); q.shader = sh; q.alpha = (alpha * 255).toInt()
-        c.drawRoundRect(0f, 0f, w, h, radius, radius, q); q.shader = null
-        if (!p.soft3d) rim(c, RectF(0f, 0f, w, h), radius, if (alpha < .15f) 0f else 1f)
     }
 
     // ── 판 ──
@@ -165,7 +160,7 @@ class Pen(val ctx: Context, val p: Palette, val d: Float = ctx.resources.display
         val rad = min(radius, min(box.width(), box.height()) / 2)
         if (shadow) Nine.draw(c, box, rad, d, "p" + p.pri + p.lo + depth, dp(16f * depth), 0f) { k, b, rr ->
             val q = Paint(Paint.ANTI_ALIAS_FLAG); q.color = p.pri
-            q.setShadowLayer(dp(8f * depth), 0f, dp(4f * depth), Theme.alpha(if (p.soft3d) p.pri else p.lo, if (p.soft3d) .45f else 1f)); k.drawRoundRect(b, rr, rr, q)
+            q.setShadowLayer(dp(8f * depth), 0f, dp(4f * depth), Theme.alpha(if (p.soft3d) p.pri else p.lo, if (p.soft3d) .55f else .8f)); k.drawRoundRect(b, rr, rr, q)
         }
         val q = fill(p.pri)
         if (p.pri != p.pri2) q.shader = LinearGradient(box.left, box.top, box.right, box.bottom, p.pri, Theme.mix(p.pri, p.pri2, .55f), Shader.TileMode.CLAMP)
@@ -177,7 +172,7 @@ class Pen(val ctx: Context, val p: Palette, val d: Float = ctx.resources.display
         val h = size / 2; r.set(cx - h, cy - h, cx + h, cy + h)
         if (on) { c.drawCircle(cx, cy, h, fill(k.solid)); icon(c, kr.nago.calendar.R.drawable.ic_check, cx, cy, size * .62f, k.onSolid) }
         else if (p.soft3d) { panel(c, r, h, Look.PRESSED); c.drawCircle(cx, cy, h - dp(1f), stroke(k.solid, dp(1.8f))) }
-        else { c.drawCircle(cx, cy, h, fill(k.tint)); c.drawCircle(cx, cy, h - dp(1f), stroke(k.solid, dp(2f))) }
+        else { c.drawCircle(cx, cy, h, fill(if (p.clear) Theme.alpha(k.solid, .22f) else k.tint)); c.drawCircle(cx, cy, h - dp(1f), stroke(k.solid, dp(2f))) }
     }
 
     /** 진행 막대 */

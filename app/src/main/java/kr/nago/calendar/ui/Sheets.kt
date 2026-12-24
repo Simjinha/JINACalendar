@@ -54,7 +54,7 @@ private fun EditText(f: (String) -> Unit) = object : TextWatcher {
 fun Base.quickSheet(day: LocalDate, onClose: () -> Unit = {}) {
     val today = LocalDate.now(); var cat: Cat? = null; var moved = false
     sheet({ if (!moved) onClose() }) { sh ->
-        add(kit.text("할일 추가", 21f, 700))
+        add(kit.title("New Task", 24f))
         val input = kit.field("내일 병원 10시, 매월 10일 보험").apply { imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI }
         add(input, t = kit.dp(14))
         val preview = kit.text("", 14f, 600, kit.p.soft); add(preview, t = kit.dp(10), l = kit.dp(4))
@@ -94,7 +94,7 @@ fun Base.formSheet(old0: Event, day: LocalDate, isNew: Boolean = false, onClose:
     var e = old0; val old = if (isNew) null else old0; val span = java.time.temporal.ChronoUnit.DAYS
     sheet(onClose) { sh ->
         add(kit.row {
-            add(kit.text(if (isNew) "할일 추가" else "할일 수정", 21f, 700), 0, WRAP, 1f)
+            add(kit.title(if (isNew) "New Task" else "Edit Task", 24f), 0, WRAP, 1f)
             if (old != null) add(kit.iconBtn(R.drawable.ic_share, "이 일정 보내기", 40) { shareEvents(listOf(old)) }, kit.dp(40), kit.dp(40))
         })
         val title = kit.field("예: 관리비", e.title).apply { addTextChangedListener(EditText { e = e.copy(title = it) }) }
@@ -170,8 +170,8 @@ fun saved(e: Event, old: Event?, day: LocalDate): Event {
 }
 
 fun Base.dateSheet(title: String, now: LocalDate, clear: String? = null, pick: (LocalDate?) -> Unit) { hideKeys(); sheet { sh ->
-    val name = kit.text("", 19f, 700)
-    fun label(m: YearMonth) { name.text = "${m.year}년 ${m.monthValue}월" }
+    val name = kit.title("", 23f)
+    fun label(m: YearMonth) { name.text = "${Fmt.month(m)} ${m.year}" }
     lateinit var mv: MonthView
     mv = MonthView(kit, YearMonth.from(now), now, true, ::label) { d -> pick(d); sh.close() }
     label(mv.month)
@@ -184,8 +184,8 @@ fun Base.dateSheet(title: String, now: LocalDate, clear: String? = null, pick: (
     if (clear != null) add(kit.button(clear) { pick(null); sh.close() }, t = kit.dp(10))
 } }
 
-fun Base.timeSheet(now: LocalTime?, title: String = "시간", allowNone: Boolean = true, pick: (LocalTime?) -> Unit) { hideKeys(); sheet { sh ->
-    add(kit.text(title, 21f, 700))
+fun Base.timeSheet(now: LocalTime?, title: String = "Time", allowNone: Boolean = true, pick: (LocalTime?) -> Unit) { hideKeys(); sheet { sh ->
+    add(kit.title(title, 24f))
     val t = now ?: LocalTime.of(9, 0)
     // 숫자 돌림판 글자색은 테마를 따르므로 밝기에 맞는 테마로 감싼다
     val themed = android.view.ContextThemeWrapper(this@timeSheet, if (kit.p.dark) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light)
@@ -219,7 +219,7 @@ fun Base.daySheet(day0: LocalDate, onClose: () -> Unit = {}) {
         add(kit.row {
             add(kit.column {
                 add(kit.text(listOfNotNull(hol, if (day == today) "오늘" else null).joinToString(" · ").ifEmpty { "${day.year}년" }, 13.5f, 600, if (hol != null) kit.p.sun else kit.p.soft))
-                add(kit.text(Fmt.nice(day), 23f, 700), t = kit.dp(3))
+                add(kit.title(Fmt.en(day), 27f), t = kit.dp(3))
             }, 0, WRAP, 1f)
             add(kit.iconBtn(R.drawable.ic_left, "하루 전", 40) { day = day.minusDays(1); sh.again() }, kit.dp(40), kit.dp(40), r = kit.dp(10))
             add(kit.iconBtn(R.drawable.ic_right, "하루 뒤", 40) { day = day.plusDays(1); sh.again() }, kit.dp(40), kit.dp(40))

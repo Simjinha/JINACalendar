@@ -50,6 +50,7 @@ class ShotTest {
     private fun save(n: String, b: Bitmap) = File(out, "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
     @Before fun seed() {
+        RuntimeEnvironment.getApplication().getSystemService(android.media.AudioManager::class.java).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 9, 0)
         android.os.SystemClock.setCurrentTimeMillis(java.time.Instant.now().toEpochMilli()) // 숫자 시계와 바늘 시계가 같은 시각을 보게
         val t = LocalDate.now(); val m = YearMonth.now(); var n = 0L
         fun e(title: String, cat: Cat, s: LocalDate, rep: Rep? = null, end: LocalDate? = null, time: String? = null, scope: Scope = Scope.MINE, done: Boolean = false, memo: String = "") =
@@ -114,9 +115,18 @@ class ShotTest {
         }
         for (s in listOf(Style.PLANNER, Style.KPI)) {
             val n = "c-${s.key}"; if (!want(n)) continue
-            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", 80, false)
+            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", 40, false)
             shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 5)).setup().get())
             shot("p-${s.key}", Robolectric.buildActivity(kr.nago.calendar.ui.PopupActivity::class.java, Intent().putExtra("list", true)).setup().get())
+        }
+    }
+    /** 짧고 넓은 화면(접는 폰)에서 뮤직 위젯 설정 */
+    @Test @Config(qualifiers = "ko-rKR-w475dp-h751dp-420dpi") fun configWide() {
+        val app = RuntimeEnvironment.getApplication(); val m = AppWidgetManager.getInstance(app); Prefs.style = "planner"; Prefs.mode = "light"
+        for (i in listOf(4, 5)) {
+            val k = Widgets.ALL[i]; val n = "c-wide-$i"; if (!want(n)) continue
+            val id = Shadows.shadowOf(m).createWidget(k.cls, k.layout); Shadows.shadowOf(m).addBoundWidget(id, android.appwidget.AppWidgetProviderInfo().apply { provider = android.content.ComponentName(app, k.cls) })
+            Prefs.setWidget(id, "", "dark", 40, false); shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup().get())
         }
     }
     private inline fun <reified T : View> find(v: View): T? = search(v, T::class.java)
@@ -129,19 +139,41 @@ class ShotTest {
         for ((s, mode) in listOf(Style.PLANNER to "light", Style.NEU to "light", Style.SMOKE to "dark")) {
             val a = open(s, mode); idle(); val v = a.musicCard(); a.setContentView(FrameLayout(a).apply { setBackgroundColor(a.kit.p.sheet); addView(v, FrameLayout.LayoutParams(-1, -2).apply { setMargins(40, 400, 40, 0) }) }); shot("b-${s.key}-card", a); a.finish()
         }
-        widgetShots("b-") { it.music }
+        widgetShots("b-", 40) { it.music }
     }
     private fun idle() = Shadows.shadowOf(Looper.getMainLooper()).idle()
 
-    @Test fun widgets() = widgetShots("w-") { true }
-    private fun widgetShots(pre: String, pick: (Widgets.Kind) -> Boolean) {
-        val app = RuntimeEnvironment.getApplication(); val m = AppWidgetManager.getInstance(app); val sh = Shadows.shadowOf(m)
+    @Test fun widgets() = widgetShots("w-", 40) { true }
+    /** 위젯 고르기 화면에 쓰는 미리보기 */
+    @Test fun previews() = widgetShots("pv-", 100) { true }
+    private fun widgetShots(pre: String, glass: Int, pick: (Widgets.Kind) -> Boolean) {
         for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) for (analog in listOf(false, true)) {
             if (analog && !k.clock || !pick(k)) continue
             val n = "$pre${s.key}-$mode-${k.cls.simpleName.lowercase().removeSuffix("widget")}${if (analog) "-analog" else ""}"; if (!want(n)) continue
             Prefs.style = s.key; Prefs.mode = mode
-            val id = 100 + i; Prefs.setWidget(id, "", "", 100, analog)
-            val box = SizeF(k.w.toFloat(), k.h.toFloat()); val d = app.resources.displayMetrics.density
+            one(n, k, 100 + i, SizeF(k.w.toFloat(), k.h.toFloat()), mode, glass, analog)
+        }
+    }
+    /** 뮤직 위젯의 여러 크기: 이름은 m-기본/곡정보-밝기-모양 */
+    @Test fun musicSizes() {
+        val track = Music.track; Prefs.style = "planner"
+        for (mode in listOf("dark", "light")) for ((n, t) in listOf("a" to null, "b" to track, "c" to track?.copy(playing = false))) for ((i, x) in listOf(5 to (170f to 300f), 5 to (170f to 200f), 5 to (340f to 200f), 5 to (340f to 400f), 5 to (110f to 200f), 4 to (340f to 84f), 4 to (495f to 90f), 4 to (340f to 180f), 4 to (260f to 100f), 4 to (340f to 60f), 4 to (240f to 180f), 4 to (400f to 150f), 5 to (340f to 92f), 4 to (180f to 90f), 5 to (120f to 110f), 5 to (165f to 165f)).withIndex()) {
+            val name = "m-$n-$mode-$i"; if (!want(name)) continue
+            RuntimeEnvironment.getApplication().getSystemService(android.media.AudioManager::class.java).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, i * 3 % 14 + 2, 0)
+            Music.track = t; if (t == null) Prefs.cover = i % 5
+            one(name, Widgets.ALL[x.first], 140 + i, SizeF(x.second.first, x.second.second), mode, 40, false)
+        }
+        Music.track = track
+    }
+    /** 배경화면. 시스템 속성 wall로 진짜 그림을 줄 수 있다 */
+    private fun wall(c: Canvas, w: Float, h: Float, dark: Boolean) {
+        val f = System.getProperty("wall")?.takeIf { it.isNotEmpty() && dark }?.let(::File)
+        if (f != null && f.exists()) { val b = android.graphics.BitmapFactory.decodeFile(f.path); val k = maxOf(w / b.width, h / b.height); c.save(); c.scale(k, k); c.drawBitmap(b, 0f, 0f, null); c.restore(); return }
+        val q = android.graphics.Paint(1); q.shader = android.graphics.LinearGradient(0f, 0f, w * .5f, h, if (dark) intArrayOf(0xFF15171C.toInt(), 0xFF2B2A2C.toInt(), 0xFF5A5148.toInt()) else intArrayOf(0xFFDDE6EE.toInt(), 0xFFF3EEE6.toInt(), 0xFFC9D8CB.toInt()), null, android.graphics.Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, q); q.shader = null
+        val rnd = java.util.Random(3); repeat(70) { q.color = if (dark) (0x30 + rnd.nextInt(0x70)) shl 24 or 0xFFFFFF else (0x20 + rnd.nextInt(0x30)) shl 24 or 0x6A7F92; c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, 2f + rnd.nextFloat() * 7f, q) }
+    }
+    private fun one(n: String, k: Widgets.Kind, id: Int, box: SizeF, mode: String, glass: Int, analog: Boolean) {
+            val app = RuntimeEnvironment.getApplication(); Prefs.setWidget(id, "", mode, glass, analog); val d = app.resources.displayMetrics.density
             val w = (box.width * d).toInt(); val h = (box.height * d).toInt()
             val v = Scene(app, k, id, box).build().apply(app, FrameLayout(app))
             if (k.todo) {
@@ -155,7 +187,6 @@ class ShotTest {
             // TextClock은 창에 붙어야 시각을 쓴다
             val host = Robolectric.buildActivity(Activity::class.java).setup().get(); host.setContentView(FrameLayout(host).apply { addView(v, FrameLayout.LayoutParams(w, h)) })
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); save(n, b)
-        }
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); if (!n.startsWith("pv-")) wall(Canvas(b), w.toFloat(), h.toFloat(), mode == "dark"); v.draw(Canvas(b)); save(n, b)
     }
 }

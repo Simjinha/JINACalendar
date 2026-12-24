@@ -60,7 +60,7 @@ private fun MainActivity.themeBlock(): View = kit.column {
 }
 
 fun MainActivity.themeSheet() { sheet {
-    add(kit.text("테마", 21f, 700)); add(kit.text(Style.of(Prefs.style).desc, 14f, 400, kit.p.soft), t = kit.dp(4)); add(themeBlock(), t = kit.dp(16))
+    add(kit.title("Theme", 24f)); add(kit.text(Style.of(Prefs.style).desc, 14f, 400, kit.p.soft), t = kit.dp(4)); add(themeBlock(), t = kit.dp(16))
 } }
 
 /** 앱과 위젯을 함께 새 테마로 */
@@ -69,15 +69,15 @@ fun MainActivity.themeChanged() { Widgets.refresh(this); recreate() }
 fun MainActivity.settingsScreen(box: LinearLayout) = box.run {
     val p = kit.p
     fun section(s: String, f: LinearLayout.() -> Unit) { add(kit.head(s), t = kit.dp(26)); add(kit.card(16) { f() }, t = kit.dp(10)) }
-    add(kit.text("설정", 29f, 700), l = kit.dp(4))
+    add(kit.title("Settings", 34f), l = kit.dp(4))
 
-    add(kit.text("테마", 19f, 700), l = kit.dp(4), t = kit.dp(20))
+    add(kit.title("Theme", 22f), l = kit.dp(4), t = kit.dp(20))
     add(kit.text("${Style.of(Prefs.style).label} · ${Style.of(Prefs.style).desc}", 14f, 400, p.soft), l = kit.dp(4), t = kit.dp(4))
     add(themeBlock(), t = kit.dp(14))
 
     section("홈 화면 위젯") {
         Widgets.ALL.forEachIndexed { i, w -> if (i > 0) add(kit.line()); add(kit.item(w.icon, w.title, w.desc, kit.button("추가", height = 38, size = 14f) { pinWidget(w) })) }
-        add(kit.text("위젯마다 테마와 투명도를 따로 고를 수 있어요. 놓인 위젯을 길게 눌러 설정(연필 또는 톱니)을 여세요.", 13f, 400, p.soft), t = kit.dp(10))
+        add(kit.text("위젯마다 투명도, 글자색, 테마를 따로 고를 수 있어요. 놓인 위젯을 길게 눌러 설정(연필 또는 톱니)을 여세요.", 13f, 400, p.soft), t = kit.dp(10))
     }
 
     section("뮤직 컨트롤") {
@@ -104,7 +104,7 @@ fun MainActivity.settingsScreen(box: LinearLayout) = box.run {
         add(kit.line())
         add(kit.item(R.drawable.ic_sun, "아침 요약", "오늘 할일을 한 번에 알려요", kit.toggle(Prefs.digest, "아침 요약") { v -> Prefs.digest = v; if (v) askNotify(); Reminder.changed(context) }))
         add(kit.line())
-        add(kit.item(R.drawable.ic_clock, "아침 알림 시각", "${Fmt.time(Prefs.digestTime)} · 하루 종일 일정도 이때 알려요") { timeSheet(Prefs.digestTime, "아침 알림 시각", false) { t -> if (t != null) { Prefs.digestAt = t.hour * 60 + t.minute; Reminder.changed(context); render() } } })
+        add(kit.item(R.drawable.ic_clock, "아침 알림 시각", "${Fmt.time(Prefs.digestTime)} · 하루 종일 일정도 이때 알려요") { timeSheet(Prefs.digestTime, "Morning", false) { t -> if (t != null) { Prefs.digestAt = t.hour * 60 + t.minute; Reminder.changed(context); render() } } })
         val am = context.getSystemService(AlarmManager::class.java)
         if (Build.VERSION.SDK_INT >= 31 && !am.canScheduleExactAlarms()) { add(kit.line()); add(kit.item(R.drawable.ic_info, "정확한 시각에 알리기", "꺼져 있어 알림이 조금 늦을 수 있어요") { runCatching { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } }) }
     }
@@ -123,8 +123,8 @@ fun MainActivity.settingsScreen(box: LinearLayout) = box.run {
 
     section("정보") {
         add(kit.item(R.drawable.ic_info, "나고캘린더 ${runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""}", "일정은 이 폰에 저장돼요(구글 백업을 켰다면 그 백업에도). 날씨를 받을 때는 지역 좌표만 Open-Meteo에 보내요.")); add(kit.line())
-        add(kit.item(null, "글꼴과 아이콘", "Pretendard (OFL 1.1), Lucide (ISC), 날씨 자료 Open-Meteo.com (CC BY 4.0)") {
-            sheet { listOf("pretendard", "lucide").forEach { n -> add(kit.text(assets.open("licenses/$n.txt").bufferedReader().readText(), 12f, 400, p.soft), b = kit.dp(20)) } }
+        add(kit.item(null, "글꼴과 아이콘", "Pretendard·Outfit (OFL 1.1), Lucide (ISC), 날씨 자료 Open-Meteo.com (CC BY 4.0)") {
+            sheet { listOf("pretendard", "outfit", "lucide").forEach { n -> add(kit.text(assets.open("licenses/$n.txt").bufferedReader().readText(), 12f, 400, p.soft), b = kit.dp(20)) } }
         })
     }
 }

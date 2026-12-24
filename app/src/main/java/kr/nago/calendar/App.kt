@@ -9,6 +9,7 @@ import kr.nago.calendar.data.Store
 import kr.nago.calendar.music.Music
 import kr.nago.calendar.remind.Reminder
 import kr.nago.calendar.theme.Theme
+import kr.nago.calendar.theme.Wall
 import kr.nago.calendar.weather.RefreshJob
 import kr.nago.calendar.weather.WeatherRepo
 import kr.nago.calendar.widget.Widgets
@@ -21,7 +22,7 @@ class App : Application() {
         start(this)
         night = Theme.isNight(this)
         Store.listen { Widgets.refresh(this); Reminder.changed(this) }
-        Music.listen { Widgets.music(this) }
+        Music.listen { Widgets.music(this) }; Music.watchVolume { Widgets.music(this) }; Wall.watch(this) { Widgets.refresh(this) }
         Reminder.channels(this); Reminder.fire(this); Reminder.schedule(this); RefreshJob.schedule(this); Music.start()
     }
 

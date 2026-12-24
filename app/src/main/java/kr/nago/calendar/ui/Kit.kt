@@ -81,6 +81,9 @@ class Kit(val ctx: Context, val p: Palette) {
         if (lines > 0) { maxLines = lines; ellipsize = TextUtils.TruncateAt.END }
     }
 
+    /** 큰 제목: 영어와 숫자 */
+    fun title(s: CharSequence, size: Float, color: Int = p.ink, lines: Int = 0): TextView = text(s, size, Fonts.TITLE, color, lines).apply { letterSpacing = -.012f }
+
     fun panel(look: Look = Look.RAISED, radius: Float = p.radius, color: Int? = null) = PanelBg(pen, look, pen.dp(radius), color)
 
     fun card(pad: Int = 18, f: LinearLayout.() -> Unit) = column { background = panel(); setPadding(dp(pad), dp(pad), dp(pad), dp(pad)); f() }
@@ -216,7 +219,7 @@ private class Toggle(private val k: Kit, private var on: Boolean, label: String,
         if (t > 0) c.drawRoundRect(r, h / 2, h / 2, pen.fill(Theme.alpha(k.p.pri, t)))
         val m = pen.dp(4f); val s = h - 2 * m; val x = m + (width - 2 * m - s) * t
         r.set(x, m, x + s, m + s)
-        if (t > .5f) c.drawOval(r, pen.fill(k.p.onPri)) else pen.panel(c, r, s, Look.BUTTON, if (k.p.soft3d) null else if (k.p.dark) -1 else -1)
+        if (t > .5f) c.drawOval(r, pen.fill(-1)) else pen.panel(c, r, s, Look.BUTTON, if (k.p.soft3d) null else -1)
     }
 }
 

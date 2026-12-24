@@ -33,6 +33,9 @@ object Prefs {
     var lon by str("126.9780")
     var followGps by bool(false)
 
+    /** 임시 앨범 커버 번호. 다음/이전 곡을 누르면 넘어간다 */
+    var cover by int(0)
+
     /** 폰 캘린더 */
     var phoneCal by bool(false)
     var hiddenCals by set()
@@ -46,17 +49,17 @@ object Prefs {
     var nextAlarm by long(0)
     val digestTime: LocalTime get() = LocalTime.of(digestAt / 60, digestAt % 60)
 
-    /** 위젯별 설정 */
+    /** 위젯별 설정. 테마가 비어 있으면 앱과 같게, 밝기가 비어 있으면 배경화면에 맞춘다. glass는 유리의 진하기(%) */
     fun widgetStyle(id: Int) = sp.getString("w$id.style", "")!!
     fun widgetMode(id: Int) = sp.getString("w$id.mode", "")!!
-    fun widgetAlpha(id: Int) = sp.getInt("w$id.alpha", 88)
+    fun widgetAlpha(id: Int) = sp.getInt("w$id.glass", 40)
     fun widgetAnalog(id: Int) = sp.getBoolean("w$id.analog", false)
     fun setWidget(id: Int, style: String, mode: String, alpha: Int, analog: Boolean) =
-        sp.edit().putString("w$id.style", style).putString("w$id.mode", mode).putInt("w$id.alpha", alpha).putBoolean("w$id.analog", analog).apply()
+        sp.edit().putString("w$id.style", style).putString("w$id.mode", mode).putInt("w$id.glass", alpha).putBoolean("w$id.analog", analog).apply()
 
     /** 위젯이 보고 있는 달(yyyy-MM)과 날. 비어 있으면 오늘 */
     fun widgetMonth(id: Int) = sp.getString("w$id.month", "")!!
     fun widgetDay(id: Int) = sp.getString("w$id.day", "")!!
     fun setWidgetView(id: Int, month: String, day: String) = sp.edit().putString("w$id.month", month).putString("w$id.day", day).apply()
-    fun dropWidget(id: Int) = sp.edit().apply { listOf("style", "mode", "alpha", "analog", "month", "day").forEach { remove("w$id.$it") } }.apply()
+    fun dropWidget(id: Int) = sp.edit().apply { listOf("style", "mode", "alpha", "glass", "analog", "month", "day").forEach { remove("w$id.$it") } }.apply()
 }

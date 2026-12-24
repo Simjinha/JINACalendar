@@ -70,15 +70,15 @@ public class SmokeTest {
         }
         open("ui.MainActivity", new Intent().putExtra("weather", true)).finish(); open("ui.MainActivity", new Intent().putExtra("day", today)).finish();
         open("ui.PopupActivity", new Intent().putExtra("list", true)).finish();
-        Activity c = open("ui.WidgetConfigActivity", new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)); press(c, "바늘 시계"); press(c, "저장"); assertEquals(Activity.RESULT_OK, shadowOf(c).getResultCode());
+        Activity c = open("ui.WidgetConfigActivity", new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)); press(c, "바늘 시계"); press(c, "밝은 글자"); press(c, "완료"); assertEquals(Activity.RESULT_OK, shadowOf(c).getResultCode());
     }
 
     @Test public void widgets() throws Exception {
         AppWidgetManager m = AppWidgetManager.getInstance(app());
-        for (String n : new String[]{"All", "Clock", "Month", "Todo", "Music"}) {
+        for (String n : new String[]{"All", "Clock", "Month", "Todo", "Music", "Wheel"}) {
             int id = shadowOf(m).createWidget(this.<AppWidgetProvider>cls("widget." + n + "Widget"), n.equals("All") ? R.layout.w_all : R.layout.w_solo);
             Thread.sleep(1200); idle();
-            assertNotNull(n, shadowOf(m).getViewFor(id).findViewById(R.id.bg));
+            assertNotNull(n, shadowOf(m).getViewFor(id).findViewById(n.equals("Clock") ? R.id.s_clock : n.equals("Month") ? R.id.s_cal : n.equals("Todo") ? R.id.s_todo : R.id.s_music));
         }
         send("widget.WidgetActions", new Intent("month").putExtra("id", 1).putExtra("arg", "2027-02")); send("widget.WidgetActions", new Intent("music").putExtra("id", 1).putExtra("arg", "NEXT"));
         RemoteViewsService s = (RemoteViewsService) Robolectric.buildService(this.<Service>cls("widget.TodoService")).create().get();

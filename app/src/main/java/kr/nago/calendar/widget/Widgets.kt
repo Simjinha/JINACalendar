@@ -38,20 +38,21 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** 홈 화면 위젯. 구역마다 그림 한 장을 그리고 그 위에 누르는 칸을 얹는다 */
 object Widgets {
-    class Kind(val cls: Class<out AppWidgetProvider>, val title: String, val desc: String, val icon: Int, val layout: Int, val clock: Boolean = false, val cal: Boolean = false, val todo: Boolean = false, val music: Boolean = false, val w: Int = 340, val h: Int = 200)
+    class Kind(val cls: Class<out AppWidgetProvider>, val title: String, val desc: String, val icon: Int, val layout: Int, val clock: Boolean = false, val cal: Boolean = false, val todo: Boolean = false, val music: Boolean = false, val wheel: Boolean = false, val w: Int = 340, val h: Int = 200)
 
     val ALL = listOf(
-        Kind(AllWidget::class.java, "올인원", "시계·날씨·달력·할일·뮤직을 한 번에 (4×5)", R.drawable.ic_widgets, R.layout.w_all, true, true, true, true, 344, 560),
+        Kind(AllWidget::class.java, "올인원", "시계·날씨·달력·할일·뮤직을 한 번에 (4×5)", R.drawable.ic_widgets, R.layout.w_all, true, true, true, true, w = 344, h = 560),
         Kind(ClockWidget::class.java, "시계·날씨", "시계와 이번 주 예보 (4×2)", R.drawable.ic_clock, R.layout.w_solo, clock = true, h = 190),
         Kind(MonthWidget::class.java, "달력", "한 달 일정, 달 넘기기 (4×4)", R.drawable.ic_calendar, R.layout.w_solo, cal = true, h = 400),
         Kind(TodoWidget::class.java, "할일", "눌러서 바로 체크 (4×3)", R.drawable.ic_list, R.layout.w_solo, todo = true, h = 290),
-        Kind(MusicWidget::class.java, "뮤직", "재생 중인 음악 조작 (4×1)", R.drawable.ic_music, R.layout.w_solo, music = true, h = 84),
+        Kind(MusicWidget::class.java, "턴테이블", "음악 조작과 소리 크기 (4×1)", R.drawable.ic_music, R.layout.w_solo, music = true, h = 92),
+        Kind(WheelWidget::class.java, "클릭휠", "커버와 휠로 음악 조작 (2×3)", R.drawable.ic_music, R.layout.w_solo, music = true, wheel = true, w = 170, h = 300),
     )
 
     fun hasClock(cls: String) = ALL.any { it.clock && it.cls.name == cls }
 
     // 레이아웃(tools/widget_layouts.py)과 맞춘 크기(dp)
-    const val PAD = 10f
+    const val PAD = 0f
     const val GAP = 8f
     const val CLOCK_H = 88f
     const val MUSIC_H = 64f
@@ -71,9 +72,9 @@ object Widgets {
     }
 
     /** 음악 구역만 새로 */
-    fun music(ctx: Context) {
+    fun music(ctx: Context, pending: BroadcastReceiver.PendingResult? = null) {
         val app = ctx.applicationContext
-        io.execute { all(app) { k, id -> if (k.music) { val v = RemoteViews(app.packageName, k.layout); Scene(app, k, id).music(v); AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id, v) } } }
+        io.execute { try { all(app) { k, id -> if (k.music) { val v = RemoteViews(app.packageName, k.layout); Scene(app, k, id).music(v); AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id, v) } } } finally { pending?.finish() } }
     }
 
     private inline fun all(app: Context, f: (Kind, Int) -> Unit) {
@@ -134,8 +135,9 @@ class Scene(private val ctx: Context, private val k: Widgets.Kind, private val i
     /** 그림 메모리가 위젯 한도(화면 1.5장)를 넘지 않게 큰 위젯은 조금 거칠게 */
     private val real = ctx.resources.displayMetrics.density
     val d = real * minOf(1f, kotlin.math.sqrt(5_500_000f / (W * H * real * real * 4)))
-    val pen = Pen(ctx, p, d)
-    val art = WidgetArt(pen)
+    /** 많이 비칠수록 글자 둘레에 옅은 그림자를 깔아 배경화면 무늬와 떼어 놓는다 */
+    val pen = Pen(ctx, p, d).also { val g = Prefs.widgetAlpha(id); if (g < 85) it.halo = if (p.dark) 0x73000000 else 0x66FFFFFF }
+    val art = WidgetArt(pen, single)
 
     init {
         val rest = inH - (if (k.clock) clockH else 0f) - (if (showMusic) musicH + Widgets.GAP else 0f) - (if (k.clock) Widgets.GAP else 0f)
@@ -149,14 +151,12 @@ class Scene(private val ctx: Context, private val k: Widgets.Kind, private val i
     private fun RemoteViews.show(v: Int, on: Boolean) = setViewVisibility(v, if (on) View.VISIBLE else View.GONE)
 
     fun build(): RemoteViews = RemoteViews(ctx.packageName, k.layout).also { v ->
-        val s = .5f
-        v.setImageViewBitmap(R.id.bg, pen.bitmap((W * real * s).toInt(), (H * real * s).toInt()) { c -> Pen(ctx, p, real * s).skyPanel(c, c.width.toFloat(), c.height.toFloat(), real * s * 24, Prefs.widgetAlpha(id) / 100f) })
         v.show(R.id.s_clock, k.clock); v.show(R.id.s_cal, showCal); v.show(R.id.s_todo, k.todo); v.show(R.id.s_music, showMusic)
         if (k.clock) clock(v); if (showCal) cal(v); if (k.todo) todo(v); if (showMusic) music(v)
     }
 
     private fun clock(v: RemoteViews) {
-        val analog = Prefs.widgetAnalog(id); val strip = single && inH >= 142
+        val analog = Prefs.widgetAnalog(id); val strip = single && inH >= 150
         val zone = clockH - if (strip) Widgets.STRIP_H else 0f
         v.setImageViewBitmap(R.id.clock_img, pen.bitmap(px(inW), px(clockH)) { art.clock(it, inW, clockH, zone, analog) })
         v.show(R.id.clock_strip, strip); v.show(R.id.clock_an_l, analog && !p.dark); v.show(R.id.clock_an_d, analog && p.dark); v.show(R.id.clock_half, !analog)
@@ -206,17 +206,35 @@ class Scene(private val ctx: Context, private val k: Widgets.Kind, private val i
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0))
     }
 
+    /** 뮤직 구역의 모양과 누르는 자리 */
+    val deck by lazy { MusicArt(pen, inW, musicH, if (single) MusicArt.form(k.wheel, inW, musicH) else Form.BAR, art.corner) }
+
     fun music(v: RemoteViews) {
-        val t = Music.track
-        v.setImageViewBitmap(R.id.music_img, pen.bitmap(px(inW), px(musicH)) { art.music(it, inW, musicH, t, Music.allowed(), Music.readable) })
-        v.setImageViewBitmap(R.id.m_prev, art.button(44f, R.drawable.ic_prev)); v.setImageViewBitmap(R.id.m_next, art.button(44f, R.drawable.ic_next))
-        v.setImageViewBitmap(R.id.m_play, art.button(52f, when { t?.playing == true -> R.drawable.ic_pause; Music.allowed() -> R.drawable.ic_play; else -> R.drawable.ic_playpause }, true))
-        Music.Cmd.entries.zip(listOf(R.id.m_play, R.id.m_next, R.id.m_prev)).forEach { (c, x) -> v.setOnClickPendingIntent(x, Widgets.act(ctx, "music", id, c.name)) }
-        v.setContentDescription(R.id.music_open, t?.let { "${it.title}, ${it.artist}" } ?: "뮤직")
+        val t = Music.track; val ok = Music.allowed(); val turn = deck.form == Form.TURN || deck.form == Form.STACK
+        fun f(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
+        val timed = turn && t != null && t.duration > 0; val ticking = timed && t!!.playing
+        val now = if (t != null) MusicNow(if (turn && !deck.brief) "${t.artist} / ${t.title}" else t.title, if (timed) "Duration: ${f(Music.position())} / ${f(t.duration)}" else if (turn) t.app else t.artist, t.art, t.title.hashCode(), t.playing, Music.volume())
+            else MusicNow(if (ok) "Nothing Playing" else "My Music", if (ok) "음악을 틀면 여기에 보여요" else if (Music.readable) "눌러서 곡 정보 켜기" else "눌러서 음악 앱 열기", null, Prefs.cover, if (ok) false else null, Music.volume())
+        v.setImageViewBitmap(R.id.music_img, pen.bitmap(px(inW), px(musicH)) { deck.draw(it, now, ticking) })
+        fun place(id: Int, r: android.graphics.RectF) { v.show(id, true); v.setViewPadding(id, (r.left * real).toInt(), (r.top * real).toInt(), ((inW - r.right) * real).toInt(), ((musicH - r.bottom) * real).toInt()) }
         val open = Music.openIntent()?.let { PendingIntent.getActivity(ctx, 0, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-        // 고른 음악 앱을 여는 것은 권한이 필요 없다
-        val player = if (Music.readable) null else PendingIntent.getActivity(ctx, 1, Music.appIntent(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        v.setOnClickPendingIntent(R.id.music_open, open ?: player ?: Widgets.main(ctx, "music") { putExtra("tab", if (Music.allowed()) "TODAY" else "SET") })
+            // 기본 음악 앱을 여는 것은 권한이 필요 없다
+            ?: if (Music.readable) Widgets.main(ctx, "music") { putExtra("tab", if (ok) "TODAY" else "SET") } else PendingIntent.getActivity(ctx, 1, Music.appIntent(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        for (s in Spot.entries) {
+            val r = deck.spots[s]; if (r == null) { v.show(s.box, false); continue }
+            place(s.box, r); v.setContentDescription(s.tap, if (s == Spot.OPEN && t != null) "${t.title}, ${t.artist}. ${s.label}" else s.label)
+            v.setOnClickPendingIntent(s.tap, when (s) {
+                Spot.OPEN, Spot.LIST -> open
+                Spot.UP, Spot.DOWN, Spot.MUTE -> Widgets.act(ctx, "volume", id, s.name)
+                Spot.PREV, Spot.NEXT -> Widgets.act(ctx, "music", id, s.name)
+                Spot.PLAY, Spot.HUB -> Widgets.act(ctx, "music", id, Music.Cmd.TOGGLE.name)
+            })
+        }
+        val c = deck.clock
+        if (ticking && c != null) {
+            place(R.id.sm_time, c); v.setTextColor(R.id.m_time, p.soft); v.setTextViewTextSize(R.id.m_time, TypedValue.COMPLEX_UNIT_DIP, deck.subSize)
+            v.setChronometer(R.id.m_time, android.os.SystemClock.elapsedRealtime() - Music.position(), "Duration: %s / ${f(t!!.duration)}", true)
+        } else { v.show(R.id.sm_time, false); v.setChronometer(R.id.m_time, android.os.SystemClock.elapsedRealtime(), null, false) }
     }
 
     companion object {
@@ -239,6 +257,7 @@ class ClockWidget : NagoWidget()
 class MonthWidget : NagoWidget()
 class TodoWidget : NagoWidget()
 class MusicWidget : NagoWidget()
+class WheelWidget : NagoWidget()
 
 /** 위젯에서 누른 것을 받는다 */
 class WidgetActions : BroadcastReceiver() {
@@ -248,7 +267,13 @@ class WidgetActions : BroadcastReceiver() {
             "check" -> { Store.toggle(i.getStringExtra("ref") ?: return); Widgets.refresh(ctx, goAsync()) }
             "month" -> { Prefs.setWidgetView(id, arg, Prefs.widgetDay(id)); Widgets.refresh(ctx, goAsync()) }
             "day" -> { val d = Event.day(arg); Prefs.setWidgetView(id, d?.let { YearMonth.from(it).toString() } ?: "", if (d == null || d == LocalDate.now()) "" else arg); Widgets.refresh(ctx, goAsync()) }
-            "music" -> runCatching { Music.send(Music.Cmd.valueOf(arg)) }.onFailure { Log.w("Nago", "음악 조작 실패", it) }
+            "music" -> {
+                val cmd = Music.Cmd.entries.firstOrNull { it.name == arg } ?: return
+                runCatching { Music.send(cmd) }.onFailure { Log.w("Nago", "음악 조작 실패", it) }
+                // 곡이 바뀐 것을 알 수 없는 버전에서는 임시 커버를 넘겨 눌린 것을 보여준다
+                if (!Music.allowed() && cmd != Music.Cmd.TOGGLE) { Prefs.cover = Math.floorMod(Prefs.cover + if (cmd == Music.Cmd.NEXT) 1 else -1, kr.nago.calendar.theme.Covers.COUNT); Widgets.music(ctx, goAsync()) }
+            }
+            "volume" -> { runCatching { Music.nudge(arg) }.onFailure { Log.w("Nago", "소리 크기를 바꾸지 못함", it) }; Widgets.music(ctx, goAsync()) }
         }
     }
 }

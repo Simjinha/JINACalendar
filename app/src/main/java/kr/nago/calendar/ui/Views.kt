@@ -125,7 +125,7 @@ class ClockView(private val k: Kit) : View(k.ctx) {
         ClockArt.dial(c, pen, cx, cy, r)
         ClockArt.hand(c, pen, cx, cy, r * .42f, (t.hour % 12) * 30f + t.minute * .5f, pen.dp(3.6f), p.ink)
         ClockArt.hand(c, pen, cx, cy, r * .64f, t.minute * 6f + t.second * .1f, pen.dp(2.6f), p.ink)
-        ClockArt.hand(c, pen, cx, cy, r * .70f, t.second * 6f, pen.dp(1.2f), if (p.pri == -1) p.sun else p.pri, r * .14f)
+        ClockArt.hand(c, pen, cx, cy, r * .70f, t.second * 6f, pen.dp(1.2f), p.mark, r * .14f)
         c.drawCircle(cx, cy, pen.dp(3.4f), pen.fill(p.ink))
     }
 }
@@ -147,7 +147,7 @@ class ThemeThumb(private val k: Kit, private val th: Palette, private val on: Bo
         val path = android.graphics.Path().apply { addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW) }
         c.save(); c.clipPath(path); pen.sky(c, w, h)
         val m = pen.dp(9f); val d = LocalDate.now()
-        pen.text(c, "${d.monthValue}월", m + pen.dp(2f), pen.dp(20f), pen.dp(16f), 700, th.ink)
+        pen.text(c, Fmt.en(d).substring(5, 8), m + pen.dp(2f), pen.dp(20f), pen.dp(16f), kr.nago.calendar.theme.Fonts.TITLE, th.ink)
         r.set(w - m - pen.dp(18f), pen.dp(11f), w - m, pen.dp(29f)); pen.panel(c, r, pen.dp(9f), Look.BUTTON)
         r.set(m, pen.dp(38f), w - m, h * .60f); pen.panel(c, r, pen.dp(12f))
         val cw = (r.width() - pen.dp(10f)) / 5; val rh = (r.height() - pen.dp(8f)) / 3; val x0 = r.left + pen.dp(5f); val y0 = r.top + pen.dp(4f)

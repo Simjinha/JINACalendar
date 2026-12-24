@@ -88,10 +88,12 @@ object MonthPainter {
                 val yy = y + top + numH + gap + ch.lane * (chipH + gap) - dp(1f)
                 r.set(box.left + cw * ch.a + if (ch.openL) 0f else dp(1.5f), yy, box.left + cw * (ch.b + 1) - if (ch.openR) 0f else dp(1.5f), yy + chipH)
                 val bg = if (phone) Theme.alpha(o.ev.color!!, if (p.dark) .42f else .24f) else if (shared) k.solid else k.tint
-                c.drawRoundRect(r, dp(6f), dp(6f), pen.fill(Theme.alpha(bg, a)))
+                // 비치는 위젯에서 끝낸 일정은 옅은 유리에 바탕 글자색으로. 어두운 배경에서도 읽히게
+                val faint = p.clear && !phone && a < 1f
+                c.drawRoundRect(r, dp(6f), dp(6f), pen.fill(if (faint) Theme.alpha(k.solid, if (off) .20f else .30f) else Theme.alpha(bg, a)))
                 if (!p.soft3d && !shared) c.drawRoundRect(r.left + pen.dp(.5f), r.top + pen.dp(.5f), r.right - pen.dp(.5f), r.bottom - pen.dp(.5f), dp(5.5f), dp(5.5f), pen.stroke(Theme.alpha(p.edge, a * .5f), pen.dp(.8f)))
                 val ink = if (phone) p.ink else if (shared) k.onSolid else k.text
-                pen.text(c, o.ev.title, r.centerX(), r.centerY(), chipS, 600, Theme.alpha(ink, if (o.done) a * 1.2f else a), Paint.Align.CENTER, r.width() - dp(3f), strike = o.done, ellipsis = false)
+                pen.text(c, o.ev.title, r.centerX(), r.centerY(), chipS, 600, if (faint) Theme.alpha(p.ink, if (off) .45f else .78f) else Theme.alpha(ink, if (o.done) a * 1.2f else a), Paint.Align.CENTER, r.width() - dp(3f), strike = o.done, ellipsis = false)
             }
             // 다 못 적은 것은 날짜 오른쪽에 개수로
             for (i in 0..6) if (hidden[i] > 0) pen.text(c, "+${hidden[i]}", box.left + cw * (i + 1) - dp(if (cw < dp(50f)) 1f else 3.5f), y + top + numH * .36f, dp(if (cw < dp(50f)) 8.6f else 9.5f), 700, p.soft, Paint.Align.RIGHT)

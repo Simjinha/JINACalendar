@@ -15,7 +15,7 @@ class TodoService : RemoteViewsService() {
     override fun onGetViewFactory(i: Intent): RemoteViewsFactory = TodoFactory(applicationContext, i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
 }
 
-class TodoFactory(private val ctx: Context, private val id: Int) : RemoteViewsService.RemoteViewsFactory {
+class TodoFactory(private val ctx: Context, private val id: Int, private val kind: Widgets.Kind? = null) : RemoteViewsService.RemoteViewsFactory {
     private var lines: List<Agenda.Line> = emptyList()
     private var scene: Scene? = null
 
@@ -24,7 +24,7 @@ class TodoFactory(private val ctx: Context, private val id: Int) : RemoteViewsSe
     override fun onDataSetChanged() {
         lines = Agenda.widget(LocalDate.now(), Widgets.day(id)).take(60)
         val cls = AppWidgetManager.getInstance(ctx).getAppWidgetInfo(id)?.provider?.className
-        scene = Scene(ctx, Widgets.ALL.firstOrNull { it.cls.name == cls } ?: Widgets.ALL[3], id)
+        scene = Scene(ctx, kind ?: Widgets.ALL.firstOrNull { it.cls.name == cls } ?: Widgets.ALL[3], id)
     }
     override fun getCount() = lines.size
     override fun getViewAt(n: Int): RemoteViews? {

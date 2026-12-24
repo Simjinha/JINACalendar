@@ -1,5 +1,10 @@
 package kr.nago.calendar
 
+import kr.nago.calendar.theme.Wall
+import kr.nago.calendar.theme.Theme
+import kr.nago.calendar.theme.Style
+import kr.nago.calendar.theme.Pen
+import android.graphics.RectF
 import android.app.Activity
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -32,9 +37,13 @@ import kr.nago.calendar.remind.AlarmReceiver
 import kr.nago.calendar.remind.Reminder
 import kr.nago.calendar.ui.MainActivity
 import kr.nago.calendar.ui.PopupActivity
+import kr.nago.calendar.ui.WidgetConfigActivity
 import kr.nago.calendar.ui.ShareProvider
 import kr.nago.calendar.weather.Weather
+import kr.nago.calendar.widget.Form
+import kr.nago.calendar.widget.MusicArt
 import kr.nago.calendar.widget.Scene
+import kr.nago.calendar.widget.Spot
 import kr.nago.calendar.widget.TodoFactory
 import kr.nago.calendar.widget.WidgetActions
 import kr.nago.calendar.widget.Widgets
@@ -65,7 +74,8 @@ class FlowTest {
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(800))
     private fun all(v: View): List<View> = listOf(v) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } } ?: emptyList())
     private fun Activity.views() = all(window.decorView)
-    private fun Activity.press(label: String) { views().last { it.contentDescription == label && it.hasOnClickListeners() }.performClick(); idle() }
+    private fun Activity.press(label: String) { if (views().none { it.contentDescription == label && it.hasOnClickListeners() }) throw AssertionError("'$label' 없음: " + views().filter { it.hasOnClickListeners() }.map { it.contentDescription })
+        views().last { it.contentDescription == label && it.hasOnClickListeners() }.performClick(); idle() }
     /** 오늘 화면에는 앞으로의 회차도 같은 이름으로 있으니 맨 위 것 */
     private fun Activity.pressFirst(label: String) { views().first { it.contentDescription == label && it.hasOnClickListeners() }.performClick(); idle() }
     private fun Activity.says(s: String) = views().any { it is TextView && it.text.contains(s) }
@@ -162,6 +172,48 @@ class FlowTest {
         assertEquals(2, shadowOf(app.getSystemService(AudioManager::class.java)).dispatchedMediaKeyEvents.size)
     }
 
+    /** 뮤직 위젯은 줄일 수 있는 가장 작은 크기부터 누르는 칸이 위젯 안에 있고, 단추끼리 겹치지 않고, 누르기에 너무 작지 않다 */
+    @Test fun musicSpots() {
+        val pen = Pen(app, Theme.clear(Theme.get(Style.PLANNER, true), .4f)); val bad = ArrayList<String>()
+        for (wheel in listOf(false, true)) for (w in (if (wheel) 120 else 180)..840 step 12) for (h in (if (wheel) 110 else 50)..640 step 10) {
+            val form = MusicArt.form(wheel, w.toFloat(), h.toFloat()); val m = MusicArt(pen, w.toFloat(), h.toFloat(), form, 24f); val at = "$form ${w}x$h"
+            for ((s, r) in m.spots) if (r.left < -.5f || r.top < -.5f || r.right > w + .5f || r.bottom > h + .5f || r.width() <= 0 || r.height() <= 0) bad += "$at $s 밖 $r"
+            val keys = listOf(Spot.PREV, Spot.PLAY, Spot.NEXT, Spot.LIST, Spot.UP, Spot.DOWN).mapNotNull { s -> m.spots[s]?.let { s to it } }
+            for (i in keys.indices) for (j in 0 until i) if (RectF(keys[i].second).apply { inset(1f, 1f) }.intersect(keys[j].second)) bad += "$at ${keys[i].first} ${keys[j].first} 겹침"
+            for (s in listOf(Spot.PREV, Spot.PLAY, Spot.NEXT)) { val r = m.spots[s]; if (r == null || minOf(r.width(), r.height()) < 24f) bad += "$at $s 작음 ${r?.width()}" }
+        }
+        assertTrue("${bad.size}개 " + bad.groupBy { it.substringBefore(' ') }.values.joinToString(" ; ") { g -> "${g.size}: " + (g.take(3) + g.takeLast(3)).joinToString() }, bad.isEmpty())
+    }
+
+    /** 배경화면 밝기 판단과 글자 대비 */
+    @Test fun readable() {
+        assertTrue(Wall.dark(listOf(0xFF0B0A0C.toInt(), 0xFF4A413C.toInt(), 0xFF8A7A6C.toInt()))); assertFalse(Wall.dark(listOf(0xFFF2EEE6.toInt(), 0xFFD5E2EC.toInt()))); assertTrue(Wall.dark(listOf(0xFF7E8790.toInt())))
+        val bad = sortedSetOf<String>()
+        fun need(what: String, ink: Int, back: Int, least: Double) { val k = Theme.contrast(ink, back); if (k < least) bad += "$what ${Integer.toHexString(ink)}/${Integer.toHexString(back)} ${"%.2f".format(k)}" }
+        for (s in Style.entries) for (dark in listOf(false, true)) for (a in -1..5) {
+            val p = Theme.get(s, dark, a); val back = Theme.over(p.panel, p.base[p.base.size / 2])
+            need("$s $dark $a 단추", p.onPri, p.pri, 4.5)
+            for ((n, c) in listOf("돈" to p.money, "개인" to p.me, "일" to p.work)) { need("$s $dark $n 진한 띠", c.onSolid, c.solid, 4.5); need("$s $dark $n 옅은 띠", c.text, Theme.over(c.tint, back), 4.5) }
+            for ((n, c) in listOf("일요일" to p.sun, "토요일" to p.sat, "글자" to p.ink, "작은 글자" to p.soft)) need("$s $dark $n", c, back, 4.5)
+            // 위젯: 어두운 배경에는 밝은 글자, 밝은 배경에는 어두운 글자
+            for (g in listOf(.2f, .4f, 1f)) { val q = Theme.clear(p, g); for (w in if (dark) listOf(0xFF000000.toInt(), 0xFF3A342F.toInt(), 0xFF5A5F66.toInt()) else listOf(-1, 0xFFDDE6EE.toInt(), 0xFFC9C2B4.toInt())) for ((n, c) in listOf("글자" to q.ink, "작은 글자" to q.soft)) need("$s $dark 위젯 $g $n", c, Theme.over(q.panel, w), 4.5) }
+        }
+        assertTrue("${bad.size}개 " + bad.joinToString(" ; "), bad.isEmpty())
+    }
+
+    /** 고른 값이 그 위젯 번호로 바로 저장되고, 완료를 누르지 않고 뒤로 나가도 남아야 한다 */
+    @Test @Config(qualifiers = "ko-rKR-w475dp-h751dp-420dpi") fun widgetConfigKeeps() {
+        val c = Robolectric.buildActivity(WidgetConfigActivity::class.java, Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 31)).setup(); val a = c.get(); idle()
+        val low = a.views().filterIsInstance<android.widget.TextView>().first { it.text.toString() == "완료" }.let { v -> val p = IntArray(2); v.getLocationInWindow(p); p[1] + v.height }
+        assertTrue("완료 단추가 화면 안에", low <= a.window.decorView.height)
+        a.press("밝은 글자"); idle()
+        @Suppress("DEPRECATION") a.onBackPressed(); idle(); assertEquals("dark", Prefs.widgetMode(31)); assertEquals(Activity.RESULT_OK, shadowOf(a).resultCode)
+        // 다시 열어도 그대로이고, 테마와 시계도 고르는 즉시 남는다
+        val b = Robolectric.buildActivity(WidgetConfigActivity::class.java, Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 31)).setup().get(); idle()
+        b.press("따로 고르기"); b.press("프로스트 클라우드 테마"); b.press("바늘 시계"); assertEquals("frost", Prefs.widgetStyle(31)); assertTrue(Prefs.widgetAnalog(31)); assertEquals("dark", Prefs.widgetMode(31))
+        b.press("앱과 같게"); assertEquals("", Prefs.widgetStyle(31)); b.press("배경에 맞춤"); assertEquals("", Prefs.widgetMode(31)); b.press("완료"); assertTrue(b.isFinishing)
+    }
+
     /** 폰에서 바로 설치하는 기본 버전: 알림 접근을 아예 선언하지 않는다 */
     @Test fun musicBasic() {
         shadowOf(app.packageManager).removeService(ComponentName(app, MusicService::class.java))
@@ -169,11 +221,14 @@ class FlowTest {
         val am = shadowOf(app.getSystemService(AudioManager::class.java)); var told = 0; val f = { told++; Unit }; Music.listen(f)
         am.setIsMusicActive(true); am.setActivePlaybackConfigurationsFor(listOf(android.media.AudioAttributes.Builder().build()), true); idle(); assertTrue(told > 0); Music.unlisten(f)
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle()
-        assertTrue(a.says("음악 재생 중")); assertFalse(a.views().any { it.contentDescription == "알림 접근 켜기" })
+        assertTrue(a.says("Now Playing")); assertFalse(a.views().any { it.contentDescription == "알림 접근 켜기" })
         a.press("일시정지"); assertEquals(2, am.dispatchedMediaKeyEvents.size)
         a.press("음악 앱 열기"); assertEquals(Intent.CATEGORY_APP_MUSIC, shadowOf(a).nextStartedActivity.selector!!.categories.single())
         a.press("설정"); assertTrue(a.says("이 버전은 곡 제목과"))
-        act("music", 9, "NEXT"); assertEquals(4, am.dispatchedMediaKeyEvents.size); assertNotNull(Scene(app, Widgets.ALL[4], 9, SizeF(330f, 84f)).build().apply(app, android.widget.FrameLayout(app)))
+        val c0 = Prefs.cover; act("music", 9, "NEXT"); assertEquals(4, am.dispatchedMediaKeyEvents.size); assertNotEquals(c0, Prefs.cover); act("music", 9, "PREV"); assertEquals(c0, Prefs.cover); act("music", 9, "없는 명령")
+        // 소리 크기: 위젯에서 한 칸씩
+        val vol = app.getSystemService(AudioManager::class.java); vol.setStreamVolume(AudioManager.STREAM_MUSIC, 5, 0); act("volume", 9, "UP"); assertEquals(6, vol.getStreamVolume(AudioManager.STREAM_MUSIC)); act("volume", 9, "DOWN"); act("volume", 9, "DOWN"); assertEquals(4, vol.getStreamVolume(AudioManager.STREAM_MUSIC))
+        assertNotNull(Scene(app, Widgets.ALL[4], 9, SizeF(330f, 84f)).build().apply(app, android.widget.FrameLayout(app)))
     }
 
     @Test fun musicWithPermission() {
@@ -186,7 +241,7 @@ class FlowTest {
         sc.setMetadata(meta("첫 곡")); sc.setPlaybackState(state(PlaybackState.STATE_PLAYING)); sc.setPackageName("kr.nago.calendar")
         Shadow.extract<ShadowMediaSessionManager>(app.getSystemService(MediaSessionManager::class.java)).addController(c)
         Music.start(); idle()
-        val t = Music.track!!; assertEquals("첫 곡", t.title); assertEquals("가수", t.artist); assertTrue(t.playing); assertEquals(256, t.art!!.width); assertTrue(Music.canSeek())
+        val t = Music.track!!; assertEquals("첫 곡", t.title); assertEquals("가수", t.artist); assertTrue(t.playing); assertEquals(400, t.art!!.width); assertTrue(Music.canSeek())
         var told = 0; val f = { told++; Unit }; Music.listen(f)
         sc.executeOnMetadataChanged(meta("첫 곡")); idle(); assertEquals(0, told) // 같은 곡이면 위젯을 다시 그리지 않는다
         sc.executeOnMetadataChanged(meta("둘째 곡")); idle(); assertEquals("둘째 곡", Music.track!!.title); assertTrue(told > 0)
@@ -241,7 +296,7 @@ class FlowTest {
         val ics = Backup.toIcs(Store.events); val u = ShareProvider.put(app, "a.ics", ics); assertEquals("content", u.scheme)
         Store.delete("s"); shadowOf(app.contentResolver).registerInputStream(Uri.parse("content://x/a.ics"), ics.byteInputStream())
         val a = Robolectric.buildActivity(MainActivity::class.java, Intent(Intent.ACTION_VIEW, Uri.parse("content://x/a.ics"))).setup().get(); idle()
-        assertTrue(a.says("일정 1개 가져오기")); a.press("가져오기")
+        assertTrue(a.says("일정 1개를 가져와요")); a.press("가져오기")
         val e = Store.events.single(); assertEquals("2번 출구, 우산", e.memo); assertEquals(Rep.WEEKLY, e.repeat); assertEquals(LocalTime.of(18, 30), e.time)
     }
 

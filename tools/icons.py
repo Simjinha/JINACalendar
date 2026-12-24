@@ -8,7 +8,7 @@ ICONS = dict(home='house', calendar='calendar-days', plus='plus', stats='chart-c
   bell='bell', repeat='repeat', share='share-2', trash='trash-2', clock='clock', search='search', user='user', users='users',
   wallet='wallet', briefcase='briefcase', heart='heart', pencil='pencil', download='download', upload='upload', sun='sun', moon='moon',
   phone='smartphone', list='list-checks', refresh='refresh-cw', sliders='sliders-horizontal', memo='sticky-note', info='info',
-  widgets='layout-grid', auto='sun-moon', locate='locate-fixed', drop='droplet', wind='wind')
+  widgets='layout-grid', auto='sun-moon', locate='locate-fixed', drop='droplet', wind='wind', volume='volume-2', quiet='volume-1', mute='volume-x', queue='list-music')
 FILLED = {'play', 'pause', 'prev', 'next'}
 f = lambda e, k, d=0.0: float(e.get(k, d))
 def path(e):

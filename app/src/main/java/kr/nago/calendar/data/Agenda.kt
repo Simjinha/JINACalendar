@@ -45,6 +45,10 @@ object Fmt {
     private const val W = "월화수목금토일"
     fun dow(d: LocalDate) = W[d.dayOfWeek.value - 1].toString()
     fun nice(d: LocalDate) = "${d.monthValue}월 ${d.dayOfMonth}일 ${dow(d)}요일"
+    /** 큰 제목에 쓰는 영어 날짜 */
+    fun en(d: LocalDate): String = java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.ENGLISH).format(d)
+    fun month(m: YearMonth): String = m.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+
     fun short(d: LocalDate) = "${d.monthValue}/${d.dayOfMonth}"
 
     fun near(d: LocalDate, today: LocalDate): String {

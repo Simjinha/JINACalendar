@@ -10,4 +10,4 @@ if [ "${SKIP:-}" != 1 ]; then
   printf 'android_merged_assets=%s\nandroid_merged_manifest=%s\nandroid_resource_apk=%s\nandroid_custom_package=kr.nago.calendar\n' "$ROOT/app/src/main/assets" "$OUT/AndroidManifest.xml" "$OUT/base.apk" > "$OUT/test/com/android/tools/test_config.properties"
 fi
 java -Xmx3g -cp "$OUT/test:$CP:$TOOLS/android-all-14.jar" -Drobolectric.offline=true -Drobolectric.dependency.dir="$RL/sdk" -Drobolectric.usePreinstrumentedJars=false -Drobolectric.graphicsMode=NATIVE \
-  -Dshots="${SHOTS:-$OUT/shots}" -Donly="${ONLY:-}" --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED org.junit.runner.JUnitCore "${@:-kr.nago.calendar.LogicTest}" 2>&1 | grep -v "^Picked up"
+  -Dshots="${SHOTS:-$OUT/shots}" -Donly="${ONLY:-}" -Dwall="${WALL:-}" --add-opens java.base/java.lang=ALL-UNNAMED --add-opens java.base/java.util=ALL-UNNAMED --add-opens java.base/java.io=ALL-UNNAMED org.junit.runner.JUnitCore "${@:-kr.nago.calendar.LogicTest}" 2>&1 | grep -v "^Picked up"

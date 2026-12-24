@@ -11,6 +11,8 @@
   <string name="widget_month_desc">한 달 달력. 날짜를 누르면 그날 할일</string>
   <string name="widget_todo">나고 할일</string>
   <string name="widget_todo_desc">오늘과 앞으로의 할일. 눌러서 체크</string>
-  <string name="widget_music">나고 뮤직</string>
-  <string name="widget_music_desc">재생 중인 음악 조작</string>
+  <string name="widget_music">나고 턴테이블</string>
+  <string name="widget_music_desc">턴테이블. 재생, 이전, 다음, 소리 크기</string>
+  <string name="widget_wheel">나고 클릭휠</string>
+  <string name="widget_wheel_desc">클릭휠 플레이어. 커버와 휠로 조작</string>
 </resources>

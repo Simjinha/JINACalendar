@@ -32,8 +32,8 @@ fun MainActivity.todayScreen(box: LinearLayout) = box.run {
     add(kit.row {
         add(kit.column {
             val hol = Holidays.of(today)
-            add(kit.text(listOfNotNull("${today.year}년", hol).joinToString(" · "), 14f, 600, if (hol != null) p.sun else p.soft))
-            add(kit.text(Fmt.nice(today), 29f, 700), t = kit.dp(4))
+            add(kit.text(listOfNotNull("${today.year}", hol).joinToString(" · "), 14f, 600, if (hol != null) p.sun else p.soft))
+            add(kit.title(Fmt.en(today), 35f), t = kit.dp(4))
         }, 0, WRAP, 1f)
         add(kit.iconBtn(R.drawable.ic_palette, "테마 바꾸기") { themeSheet() }, kit.dp(44), kit.dp(44))
     }, l = kit.dp(4), r = kit.dp(2))
@@ -44,7 +44,7 @@ fun MainActivity.todayScreen(box: LinearLayout) = box.run {
         add(kit.row {
             add(ClockView(kit), kit.dp(104), kit.dp(104), r = kit.dp(20))
             add(kit.column {
-                val half = kit.text("", 14f, 600, p.soft); val clock = kit.text("", 38f, 700).apply { fontFeatureSettings = "tnum" }
+                val half = kit.text("", 14f, 600, p.soft); val clock = kit.title("", 42f).apply { fontFeatureSettings = "tnum" }
                 add(half); add(clock, t = kit.dp(2))
                 add(Ticker(kit, 1000) { val n = LocalTime.now(); half.text = if (n.hour < 12) "오전" else "오후"; val s = "%d:%02d".format((n.hour + 11) % 12 + 1, n.minute); if (clock.text != s) clock.text = s }, 1, 1)
                 add(kit.text(if (t.total == 0) "오늘은 비어 있어요" else if (t.done == t.total) "오늘 할일을 다 했어요" else "오늘 ${t.total}개 중 ${t.done}개 완료", 13.5f, 400, p.soft), t = kit.dp(8))
@@ -56,7 +56,7 @@ fun MainActivity.todayScreen(box: LinearLayout) = box.run {
     add(weatherCard(), t = kit.dp(16))
 
     add(kit.row {
-        add(kit.text("오늘 할일", 19f, 700), 0, WRAP, 1f)
+        add(kit.title("Today", 23f), 0, WRAP, 1f)
         add(kit.link("추가", p.ink) { quickSheet(today) }, WRAP, WRAP)
     }, l = kit.dp(4), t = kit.dp(18))
     if (here.isEmpty()) add(kit.text("할일이 없는 날이에요.", 15f, 400, p.soft), l = kit.dp(4), t = kit.dp(2))
@@ -71,7 +71,7 @@ fun MainActivity.todayScreen(box: LinearLayout) = box.run {
 
     val next = Agenda.upcoming(today)
     if (next.isNotEmpty()) {
-        add(kit.text("다가오는 일정", 19f, 700), l = kit.dp(4), t = kit.dp(26))
+        add(kit.title("Upcoming", 23f), l = kit.dp(4), t = kit.dp(26))
         val show = if (allUpcoming) next else next.take(8)
         show.groupBy { it.s }.forEach { (d, l) ->
             add(kit.head(Fmt.near(d, today)), t = kit.dp(14))
@@ -87,7 +87,7 @@ private fun MainActivity.weatherCard(): View = kit.card {
     if (w == null) {
         add(kit.row {
             add(kit.bitmap(WeatherArt.bitmap(kit.pen, 2, true, kit.dp(64))), kit.dp(64), kit.dp(64), r = kit.dp(16))
-            add(kit.column { add(kit.text("날씨", 17f, 700)); add(kit.text(WeatherRepo.error ?: "날씨를 받아오는 중이에요.", 14f, 400, p.soft), t = kit.dp(4)) }, 0, WRAP, 1f)
+            add(kit.column { add(kit.title("Weather", 20f)); add(kit.text(WeatherRepo.error ?: "날씨를 받아오는 중이에요.", 14f, 400, p.soft), t = kit.dp(4)) }, 0, WRAP, 1f)
         }); return@card
     }
     val d = w.today()
@@ -95,7 +95,7 @@ private fun MainActivity.weatherCard(): View = kit.card {
         add(kit.bitmap(WeatherArt.bitmap(kit.pen, w.code, w.day, kit.dp(108)), w.label), kit.dp(108), kit.dp(108))
         add(kit.column {
             gravity = Gravity.END
-            add(kit.text("${w.temp}°", 46f, 700), WRAP, WRAP)
+            add(kit.title("${w.temp}°", 50f), WRAP, WRAP)
             add(kit.text(w.label, 16f, 600), WRAP, WRAP, t = kit.dp(2))
             add(kit.text(listOfNotNull(w.place, d?.let { "${it.lo}° / ${it.hi}°" }).joinToString("  "), 13.5f, 400, p.soft), WRAP, WRAP, t = kit.dp(4))
         }, 0, WRAP, 1f, r = kit.dp(4))
@@ -114,7 +114,7 @@ private fun MainActivity.weatherCard(): View = kit.card {
 fun MainActivity.weatherSheet() { sheet(live = true) { _ ->
     val p = kit.p; val w = WeatherRepo.now
     add(kit.row {
-        add(kit.column { add(kit.text(kr.nago.calendar.data.Prefs.place, 23f, 700)); if (w != null) add(kit.text("${Fmt.time(java.time.Instant.ofEpochMilli(w.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime())}에 받은 날씨", 13f, 400, p.soft), t = kit.dp(3)) }, 0, WRAP, 1f)
+        add(kit.column { add(kit.title("Weather", 27f)); add(kit.text(kr.nago.calendar.data.Prefs.place + if (w == null) "" else " · ${Fmt.time(java.time.Instant.ofEpochMilli(w.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime())}에 받음", 13.5f, 400, p.soft), t = kit.dp(3)) }, 0, WRAP, 1f)
         add(kit.iconBtn(R.drawable.ic_pin, "지역 바꾸기", 40) { placeSheet() }, kit.dp(40), kit.dp(40), r = kit.dp(10))
         add(kit.iconBtn(R.drawable.ic_refresh, "새로 받기", 40) { refreshWeather(true) }, kit.dp(40), kit.dp(40))
     })
@@ -153,7 +153,7 @@ fun MainActivity.weatherSheet() { sheet(live = true) { _ ->
 
 fun MainActivity.placeSheet() { sheet { sh ->
     val p = kit.p
-    add(kit.text("날씨 지역", 21f, 700))
+    add(kit.title("Location", 24f))
     val input = kit.field("도시 이름 찾기 (예: 수원)"); add(input, t = kit.dp(14))
     val list = kit.column(); var ask = 0
     fun pick(x: Place, gps: Boolean = false) { WeatherRepo.set(x, gps); sh.close(); refreshWeather(true) }
@@ -182,10 +182,10 @@ fun MainActivity.musicCard(): View = kit.card {
             kit.pen.panel(c, r, rad, Look.BUTTON)
             val b = t?.art
             if (b != null) { c.save(); c.clipPath(Path().apply { addRoundRect(r, rad, rad, Path.Direction.CW) }); c.drawBitmap(b, null, r, Paint(Paint.FILTER_BITMAP_FLAG)); c.restore() }
-            else kit.pen.icon(c, R.drawable.ic_music, r.centerX(), r.centerY(), kit.pen.dp(26f), p.soft)
-        }, kit.dp(64), kit.dp(64), r = kit.dp(15))
+            else { c.save(); c.clipPath(Path().apply { addRoundRect(r, rad, rad, Path.Direction.CW) }); kr.nago.calendar.theme.Covers.paint(c, r, t?.title?.hashCode() ?: kr.nago.calendar.data.Prefs.cover); c.restore() }
+        }, kit.dp(76), kit.dp(76), r = kit.dp(16))
         add(kit.column {
-            add(kit.text(t?.title ?: if (ok) "재생 중인 음악이 없어요" else if (!Music.readable && Music.audible()) "음악 재생 중" else "뮤직 컨트롤", 16.5f, 700, p.ink, 1))
+            add(if (t != null) kit.text(t.title, 17.5f, 700, p.ink, 1) else kit.title(if (ok) "Nothing Playing" else if (Music.audible()) "Now Playing" else "My Music", 22f, p.ink, 1))
             add(kit.text(t?.artist ?: if (ok) "음악 앱에서 재생하면 여기에 나타나요" else if (Music.readable) "곡 이름을 보려면 알림 접근을 켜 주세요" else "눌러서 음악 앱 열기", 13.5f, 400, p.soft, 2), t = kit.dp(4))
         }.also { v -> if (t != null) kit.tap(v, "${t.app} 열기") { Music.openIntent()?.let { runCatching { startActivity(it) } } } else if (!Music.readable) kit.tap(v, "음악 앱 열기") { runCatching { startActivity(Music.appIntent()) }.onFailure { toast("음악 앱을 찾지 못했어요.") } } }, 0, WRAP, 1f)
     })
@@ -209,7 +209,7 @@ fun MainActivity.musicCard(): View = kit.card {
 
 fun MainActivity.musicGuide() { sheet { sh ->
     val p = kit.p
-    add(kit.text("뮤직 컨트롤 켜기", 21f, 700))
+    add(kit.title("Music Access", 24f))
     add(kit.text("안드로이드는 다른 앱의 재생 정보를 \"알림 접근\"을 허락한 앱에만 보여줘요. 나고캘린더는 재생 정보만 쓰고, 알림 내용은 읽거나 저장하지 않아요.", 15f, 400, p.soft), t = kit.dp(10))
     listOf("아래 단추를 눌러 나고캘린더의 스위치를 켜요.", "스위치가 회색이거나 \"제한된 설정\"이라고 나오면: 폰 설정 → 애플리케이션 → 나고캘린더 → 오른쪽 위 ⋮ → \"제한된 설정 허용\"을 누른 뒤 다시 켜요.", "음악 앱에서 노래를 틀면 곡 이름과 앨범 그림이 나타나요.").forEachIndexed { i, s ->
         add(kit.row { gravity = Gravity.TOP; add(kit.text("${i + 1}", 15f, 700), kit.dp(24), WRAP); add(kit.text(s, 15f), 0, WRAP, 1f) }, t = kit.dp(14))
@@ -221,10 +221,10 @@ fun MainActivity.musicGuide() { sheet { sh ->
 // ─────────── 달력 ───────────
 
 fun MainActivity.calendarScreen(): View = kit.column {
-    val p = kit.p; val title = kit.text("", 32f, 700); val year = kit.text("", 14f, 600, p.soft); val info = kit.text("", 13.5f, 400, p.soft); var t = Agenda.Tally(0, 0)
+    val p = kit.p; val title = kit.title("", 36f); val year = kit.text("", 14f, 600, p.soft); val info = kit.text("", 13.5f, 400, p.soft); var t = Agenda.Tally(0, 0)
     val bar = Draw(context) { c -> kit.pen.bar(c, RectF(0f, 0f, width.toFloat(), height.toFloat()), t.frac) }
     fun label(m: YearMonth) {
-        viewMonth = m; year.text = "${m.year}년"; title.text = "${m.monthValue}월"; t = Agenda.tally(Agenda.month(m))
+        viewMonth = m; year.text = "${m.year}"; title.text = Fmt.month(m); t = Agenda.tally(Agenda.month(m))
         info.text = if (t.total == 0) "이 달은 비어 있어요" else "${t.total}개 중 ${t.done}개 완료"; bar.invalidate()
     }
     val mv = MonthView(kit, viewMonth, viewDay, false, ::label) { d -> viewDay = d; daySheet(d) }
@@ -244,19 +244,19 @@ fun MainActivity.calendarScreen(): View = kit.column {
 fun MainActivity.statsScreen(box: LinearLayout) = box.run {
     val p = kit.p; val m = viewMonth; val l = Agenda.month(m); val all = Agenda.tally(l)
     add(kit.row {
-        add(kit.column { add(kit.text("${m.year}년", 14f, 600, p.soft)); add(kit.text("${m.monthValue}월 돌아보기", 27f, 700), t = kit.dp(3)) }, 0, WRAP, 1f)
+        add(kit.column { add(kit.text("${m.year}", 14f, 600, p.soft)); add(kit.title("${Fmt.month(m)} Recap", 28f), t = kit.dp(3)) }, 0, WRAP, 1f)
         add(kit.iconBtn(R.drawable.ic_left, "이전 달", 42) { viewMonth = m.minusMonths(1); render() }, kit.dp(42), kit.dp(42), r = kit.dp(10)); add(kit.iconBtn(R.drawable.ic_right, "다음 달", 42) { viewMonth = m.plusMonths(1); render() }, kit.dp(42), kit.dp(42))
     }, l = kit.dp(4), r = kit.dp(2))
 
     fun ring(size: Float, w: Float, t: Agenda.Tally, from: Int, to: Int, font: Float) = Draw(context) { c: Canvas ->
         kit.pen.ring(c, width / 2f, height / 2f, kit.pen.dp(size), kit.pen.dp(w), t.frac, from, to)
-        kit.pen.text(c, "${t.pct}%", width / 2f, height / 2f, kit.pen.dp(font), 700, p.ink, Paint.Align.CENTER)
+        kit.pen.text(c, "${t.pct}%", width / 2f, height / 2f, kit.pen.dp(font), kr.nago.calendar.theme.Fonts.TITLE, p.ink, Paint.Align.CENTER)
     }
     add(kit.card {
         add(kit.row {
             add(ring(50f, 13f, all, p.pri, p.pri2, 24f).apply { contentDescription = "전체 ${all.pct}% 완료" }, kit.dp(134), kit.dp(134), r = kit.dp(18))
             add(kit.column {
-                add(kit.text("전체", 14f, 600, p.soft)); add(kit.text("${all.done} / ${all.total}", 30f, 700), t = kit.dp(4))
+                add(kit.text("전체", 14f, 600, p.soft)); add(kit.title("${all.done} / ${all.total}", 32f), t = kit.dp(4))
                 add(kit.text(when { all.total == 0 -> "이 달은 비어 있어요"; all.done == all.total -> "모두 끝냈어요"; else -> "${all.total - all.done}개 남았어요" }, 14.5f, 400, p.soft), t = kit.dp(6))
             }, 0, WRAP, 1f)
         })
@@ -277,7 +277,7 @@ fun MainActivity.statsScreen(box: LinearLayout) = box.run {
     val weeks = generateSequence(s0) { it.plusDays(7) }.takeWhile { it <= m.atEndOfMonth() }.map { s -> val e = s.plusDays(6); Triple(maxOf(s, first), minOf(e, m.atEndOfMonth()), Agenda.tally(l.filter { it.s in s..e })) }.toList()
     val top = maxOf(1, weeks.maxOf { it.third.total })
     add(kit.card {
-        add(kit.text("주별 할일", 17f, 700)); add(kit.text("끝낸 수 / 전체 수", 13f, 400, p.soft), t = kit.dp(3))
+        add(kit.title("Weekly", 20f)); add(kit.text("한 주에 끝낸 할일 / 전체", 13f, 400, p.soft), t = kit.dp(3))
         add(kit.row {
             weeks.forEach { (a, b, t) -> add(Draw(context) { c ->
                 val pen = kit.pen; val cx = width / 2f; val w = pen.dp(20f); val base = height - pen.dp(26f); val room = base - pen.dp(30f)

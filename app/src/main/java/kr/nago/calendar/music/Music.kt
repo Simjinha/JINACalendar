@@ -27,7 +27,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * full 버전에서 알림 접근 권한이 있으면 미디어 세션으로 곡 정보·앨범 그림·탐색까지, 없으면 이어폰 버튼과 같은 미디어 키로 재생/다음/이전만.
  */
 object Music {
-    data class Track(val title: String, val artist: String, val art: Bitmap?, val app: String, val pkg: String, val playing: Boolean, val duration: Long)
+    data class Track(val title: String, val artist: String, val art: Bitmap?, val app: String, val pkg: String, val playing: Boolean, val duration: Long,
+        /** 재생 자리가 바뀐 것을 알아채는 값. 저절로 흐르는 동안에는 그대로다 */
+        val at: Long = 0)
 
     enum class Cmd { TOGGLE, NEXT, PREV }
 
@@ -105,7 +107,8 @@ object Music {
             val artist = m?.text(MediaMetadata.METADATA_KEY_ARTIST) ?: m?.text(MediaMetadata.METADATA_KEY_ALBUM_ARTIST) ?: m?.text(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)
             val name = runCatching { app.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(c.packageName, 0)).toString() } }.getOrDefault("음악")
             Track(title ?: name, artist ?: if (title == null) "재생할 준비가 됐어요" else name, cover, name, c.packageName,
-                c.playbackState?.state in PLAYING, m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0)
+                c.playbackState?.state in PLAYING, m?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0,
+                if (c.playbackState?.state in PLAYING) (SystemClock.elapsedRealtime() - position()) / 2000 else position() / 1000)
         }
         if (new != track) { track = new; tell() }
     }
@@ -135,7 +138,7 @@ object Music {
     private fun square(b: Bitmap): Bitmap {
         val soft = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
         val s = minOf(soft.width, soft.height)
-        return Bitmap.createScaledBitmap(Bitmap.createBitmap(soft, (soft.width - s) / 2, (soft.height - s) / 2, s, s), 256, 256, true)
+        return Bitmap.createScaledBitmap(Bitmap.createBitmap(soft, (soft.width - s) / 2, (soft.height - s) / 2, s, s), 400, 400, true)
     }
 
     /** 지금 재생 위치(ms) */
@@ -162,6 +165,20 @@ object Music {
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, k)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, k))
         }
     }
+
+    // ── 소리 크기. 권한이 필요 없다 ──
+    private val audio get() = app.getSystemService(AudioManager::class.java)
+    fun volume(): Float = runCatching { if (audio.isStreamMute(AudioManager.STREAM_MUSIC)) 0f else audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxOf(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) }.getOrDefault(0f)
+    /** 한 칸 크게(UP), 작게(DOWN), 음소거 바꾸기(MUTE) */
+    fun nudge(what: String) = audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, when (what) { "UP" -> AudioManager.ADJUST_RAISE; "DOWN" -> AudioManager.ADJUST_LOWER; else -> AudioManager.ADJUST_TOGGLE_MUTE }, 0)
+
+    /** 폰 옆 단추로 소리를 바꿔도 위젯이 따라가게. 앱이 깨어 있는 동안만 온다 */
+    fun watchVolume(f: () -> Unit) {
+        val r = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { main.removeCallbacksAndMessages(VOLUME); main.postAtTime(f, VOLUME, SystemClock.uptimeMillis() + 200) } }
+        val filter = android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+        runCatching { if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, filter, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(r, filter) }
+    }
+    private val VOLUME = Any()
 
     /** 재생 중인 음악 앱 열기 */
     fun openIntent(): Intent? = track?.pkg?.let { app.packageManager.getLaunchIntentForPackage(it) }
