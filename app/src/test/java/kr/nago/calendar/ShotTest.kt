@@ -50,7 +50,7 @@ class ShotTest {
     private fun save(n: String, b: Bitmap) = File(out, "$n.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
     @Before fun seed() {
-        android.os.SystemClock.setCurrentTimeMillis(java.time.LocalDate.now().atTime(16, 5).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli())
+        android.os.SystemClock.setCurrentTimeMillis(java.time.Instant.now().toEpochMilli()) // 숫자 시계와 바늘 시계가 같은 시각을 보게
         val t = LocalDate.now(); val m = YearMonth.now(); var n = 0L
         fun e(title: String, cat: Cat, s: LocalDate, rep: Rep? = null, end: LocalDate? = null, time: String? = null, scope: Scope = Scope.MINE, done: Boolean = false, memo: String = "") =
             Event("s${n++}", title, cat, s, end, time?.let(LocalTime::parse), rep, null, memo, if (done) mapOf((if (rep != null) s.toString() else "once") to true) else emptyMap(), n = n, scope = scope)
