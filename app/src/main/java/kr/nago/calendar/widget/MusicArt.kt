@@ -13,7 +13,6 @@ import android.graphics.SweepGradient
 import kr.nago.calendar.R
 import kr.nago.calendar.theme.Covers
 import kr.nago.calendar.theme.Fonts
-import kr.nago.calendar.theme.Look
 import kr.nago.calendar.theme.Pen
 import kr.nago.calendar.theme.Theme
 import kotlin.math.cos
@@ -156,11 +155,13 @@ class MusicArt(private val pen: Pen, private val w: Float, private val h: Float,
 
     /** 비치는 몸체. 위에서 아래로 은은한 금속 빛 */
     private fun body(c: Canvas) {
-        val m = if (p.soft3d) 5f else .5f; val r = RectF(dp(m), dp(m), dp(w - m), dp(h - m)); val rad = dp(when (form) { Form.TURN -> h / 2; Form.STACK -> minOf(deckH / 2, 44f); else -> corner })
-        pen.panel(c, r, rad, if (p.soft3d) Look.BUTTON else Look.FLAT, p.panel)
-        val a = (p.panel ushr 24) / 255f; val q = pen.fill(-1)
+        val m = if (p.raised) 5f else .5f; val r = RectF(dp(m), dp(m), dp(w - m), dp(h - m)); val rad = dp(when (form) { Form.TURN -> h / 2; Form.STACK -> minOf(deckH / 2, 44f); else -> corner })
+        pen.body(c, r, rad); val a = (p.panel ushr 24) / 255f; val rr = minOf(rad, r.height() / 2); val q = pen.fill(-1)
+        if (p.tinted) { // 테마를 입히면 몸체도 그 빛깔의 금속
+            q.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Theme.alpha(p.wash, a), Theme.alpha(p.wash, a * .6f), Shader.TileMode.CLAMP); c.drawRoundRect(r, rr, rr, q)
+        }
         q.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(Theme.alpha(-1, .05f + .10f * a), Theme.alpha(-1, .01f), Theme.alpha(Color.BLACK, .03f + .07f * a)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(r, minOf(rad, r.height() / 2), minOf(rad, r.height() / 2), q); q.shader = null
+        c.drawRoundRect(r, rr, rr, q); q.shader = null
     }
 
     private fun words(c: Canvas, n: MusicNow, ticking: Boolean) {
@@ -206,9 +207,12 @@ class MusicArt(private val pen: Pen, private val w: Float, private val h: Float,
         c.drawCircle(ax, ay, u * .026f, pen.fill(0xFFE4E6EA.toInt())); c.restore(); c.restore()
     }
 
+    /** 테마를 입혔을 때 단추와 휠에 도는 강조색 */
+    private fun skin(color: Int, t: Float) = if (p.tinted) Theme.mix(color, p.pri, t) else color
+
     /** 살짝 볼록한 둥근 단추 */
     private fun key(c: Canvas, b: RectF, icon: Int, main: Boolean) {
-        val x = dp(b.centerX()); val y = dp(b.centerY()); val r = dp(b.width() / 2 - 2.5f); val base = if (main) p.pri else if (p.dark) 0xFFB4B8BF.toInt() else 0xFFF6F7F9.toInt()
+        val x = dp(b.centerX()); val y = dp(b.centerY()); val r = dp(b.width() / 2 - 2.5f); val base = if (main) p.pri else skin(if (p.dark) 0xFFB4B8BF.toInt() else 0xFFF6F7F9.toInt(), .22f)
         val q = pen.fill(base); q.setShadowLayer(r * .18f, 0f, r * .09f, if (p.dark) 0x73000000 else 0x4D20242C); c.drawCircle(x, y, r, q); q.clearShadowLayer()
         q.shader = LinearGradient(x, y - r, x, y + r, Theme.mix(base, -1, if (main) .28f else .30f), Theme.mix(base, 0xFF000000.toInt(), if (main) .07f else .13f), Shader.TileMode.CLAMP); c.drawCircle(x, y, r, q)
         q.shader = LinearGradient(x, y - r, x, y + r, base, Theme.mix(base, -1, .22f), Shader.TileMode.CLAMP); c.drawCircle(x, y, r * .86f, q); q.shader = null
@@ -246,7 +250,7 @@ class MusicArt(private val pen: Pen, private val w: Float, private val h: Float,
 
     private fun wheel(c: Canvas, n: MusicNow) {
         val x = dp(wheelX); val y = dp(wheelY); val r = dp(wheelR) - dp(3f); val dark = p.dark
-        val a = if (dark) 0xFF43464B.toInt() else -1; val b = if (dark) 0xFF1D1E21.toInt() else 0xFFE6E8EB.toInt()
+        val a = skin(if (dark) 0xFF43464B.toInt() else -1, if (dark) .16f else .10f); val b = skin(if (dark) 0xFF1D1E21.toInt() else 0xFFE6E8EB.toInt(), if (dark) .10f else .34f)
         val q = pen.fill(a); q.setShadowLayer(dp(8f), 0f, dp(3f), if (dark) 0x8C000000.toInt() else 0x4030343C); c.drawCircle(x, y, r, q); q.clearShadowLayer()
         q.shader = LinearGradient(x - r * .6f, y - r, x + r * .6f, y + r, a, b, Shader.TileMode.CLAMP); c.drawCircle(x, y, r, q); q.shader = null
         c.drawCircle(x, y, r - dp(.5f), pen.stroke(Theme.alpha(-1, if (dark) .16f else .9f), dp(1f)))

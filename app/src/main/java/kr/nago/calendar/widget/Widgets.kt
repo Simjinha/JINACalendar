@@ -136,7 +136,7 @@ class Scene(private val ctx: Context, private val k: Widgets.Kind, private val i
     private val real = ctx.resources.displayMetrics.density
     val d = real * minOf(1f, kotlin.math.sqrt(5_500_000f / (W * H * real * real * 4)))
     /** 많이 비칠수록 글자 둘레에 옅은 그림자를 깔아 배경화면 무늬와 떼어 놓는다 */
-    val pen = Pen(ctx, p, d).also { val g = Prefs.widgetAlpha(id); if (g < 85) it.halo = if (p.dark) 0x73000000 else 0x66FFFFFF }
+    val pen = Pen(ctx, p, d).also { if (p.glass < .79f) it.halo = if (p.dark) 0x73000000 else 0x66FFFFFF }
     val art = WidgetArt(pen, single)
 
     init {

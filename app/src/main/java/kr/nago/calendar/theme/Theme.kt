@@ -41,9 +41,21 @@ data class Palette(
     val radius: Float = 24f,
     /** 배경화면이 비치는 위젯용인지 */
     val clear: Boolean = false,
+    /** 위젯 바탕의 진하기. 앱 화면은 1 */
+    val glass: Float = 1f,
+    /** 바탕을 테마 색으로 칠하는 위젯인지 */
+    val tinted: Boolean = false,
 ) {
     fun cat(c: Cat) = when (c) { Cat.MONEY -> money; Cat.ME -> me; Cat.WORK -> work }
     val soft3d get() = kind == Kind.SOFT
+    /** 바탕까지 입체로 띄울지. 비치는 바탕에 뉴모피즘 그림자를 깔면 탁해진다 */
+    val raised get() = soft3d && glass > .96f
+
+    /** 테마를 입힌 뮤직 위젯의 몸체 빛깔. 강조색을 머금은 금속 */
+    val wash: Int get() {
+        val l = Theme.lum(pri) // 먹색처럼 바탕과 반대로 가는 색은 글자가 읽히게 더 푼다
+        return Theme.alpha(if (dark) Theme.mix(pri, 0xFF14161C.toInt(), if (l > .75) .70f else .60f) else Theme.mix(pri, -1, if (l < .3) .66f else .12f), .62f)
+    }
 
     /** 얇은 선과 바늘에 쓰는 조금 짙은 강조색 */
     val mark get() = Theme.mix(pri, if (dark) -1 else 0xFF14181F.toInt(), if (dark) .15f else .42f)
@@ -157,11 +169,29 @@ object Theme {
 
     fun app(ctx: Context) = get(Style.of(Prefs.style), dark(Prefs.mode, ctx), Prefs.accent)
 
-    /** 위젯 테마. 밝기를 고르지 않았으면 배경화면에 맞춘다 */
-    fun widget(ctx: Context, id: Int): Palette {
-        val s = Prefs.widgetStyle(id).ifEmpty { Prefs.style }; val m = Prefs.widgetMode(id)
-        val night = if (m.isEmpty()) Wall.dark(ctx) ?: dark(Prefs.mode, ctx) else m == "dark"
-        return clear(get(Style.of(s), night, if (s == Prefs.style) Prefs.accent else -1), Prefs.widgetAlpha(id) / 100f)
+    /** 놓인 위젯의 테마 */
+    fun widget(ctx: Context, id: Int) = widget(ctx, Prefs.widgetStyle(id), Prefs.widgetMode(id), Prefs.widgetAlpha(id), Prefs.widgetAccent(id))
+
+    /** [style]이 비어 있으면 색 없는 유리, "app"이면 앱과 같은 테마. [mode]가 비어 있으면 배경화면에(앱과 같게면 앱의 밝기에) 맞춘다 */
+    fun widget(ctx: Context, style: String, mode: String, glass: Int, accent: Int): Palette {
+        val same = style.isEmpty() || style == "app"; val s = Style.of(if (same) Prefs.style else style); val a = glass / 100f
+        val ac = if (accent < 0 && same) Prefs.accent else accent; val app = dark(Prefs.mode, ctx)
+        if (style.isEmpty()) return clear(get(s, if (mode.isEmpty()) Wall.dark(ctx) ?: app else mode == "dark", ac), a)
+        val wall = Wall.dark(ctx)
+        if (mode.isNotEmpty() || style != "app") return tint(get(s, if (mode.isEmpty()) wall ?: app else mode == "dark", ac), a)
+        val p = tint(get(s, app, ac), a); if (wall == null) return p
+        // 앱의 밝기를 따르되, 많이 비쳐서 글자가 배경화면에 묻히면 반대로
+        return if (contrast(p.soft, over(p.panel, if (wall) 0xFF24262A.toInt() else 0xFFE2E5E9.toInt())) >= 4) p else tint(get(s, !app, ac), a)
+    }
+
+    /** 테마 색을 입힌 위젯. [a]는 바탕의 진하기. 옅게 고르면 글자와 띠를 투명 유리처럼 또렷하게 바꾼다 */
+    fun tint(p: Palette, a: Float): Palette {
+        val see = p.copy(glass = a, tinted = true, panel = alpha(over(p.panel, p.base[p.base.size / 2]), a), soft = mix(p.soft, p.ink, .35f),
+            base = p.base.map { over(alpha(p.panel, if (p.soft3d) 1f else .7f), it) }.toIntArray(), glows = p.glows.map { Glow(it.x, it.y, it.rx, it.ry, over(alpha(p.panel, .55f), it.color)) })
+        val q = clear(p, a)
+        // 어두운 바탕에서는 옅은 띠의 색이 묻혀 유리 위젯처럼 진한 띠를 쓴다
+        if (a >= .7f) return if (p.dark) see.copy(clear = true, money = q.money, me = q.me, work = q.work) else see
+        return q.copy(tinted = true, base = see.base, glows = see.glows, panel = see.panel)
     }
 
     private fun gray(c: Int): Int { val y = (.299 * Color.red(c) + .587 * Color.green(c) + .114 * Color.blue(c)).toInt(); return Color.argb(c ushr 24, y, y, y) }
@@ -170,7 +200,7 @@ object Theme {
     /** 색을 뺀 비치는 유리. [a]가 유리의 진하기라 0이면 배경화면이 그대로 보인다. 뉴모피즘 계열은 다 채웠을 때만 입체 그림자를 쓴다 */
     fun clear(p: Palette, a: Float): Palette {
         fun cat(k: CatInk) = CatInk(alpha(k.solid, .92f), k.onSolid, k.solid, k.onSolid, k.from, k.to)
-        val q = p.copy(clear = true, glows = emptyList(), ink = if (p.dark) Color.WHITE else c("#17191D"), soft = c(if (p.dark) "#E2E4E8" else "#43474E"), line = if (p.dark) white(.16f) else c("#1F17191D"), money = cat(p.money), me = cat(p.me), work = cat(p.work))
+        val q = p.copy(clear = true, glass = a, glows = emptyList(), ink = if (p.dark) Color.WHITE else c("#17191D"), soft = c(if (p.dark) "#E2E4E8" else "#43474E"), line = if (p.dark) white(.16f) else c("#1F17191D"), money = cat(p.money), me = cat(p.me), work = cat(p.work))
         if (p.soft3d && a > .96f) return q.copy(base = p.base.map(::gray).toIntArray(), panel = gray(p.panel), tile = gray(p.tile), hi = gray(p.hi), lo = gray(p.lo))
         val fill = if (p.dark) mix(c("#6E7278"), c("#26282B"), a) else mix(c("#FFFFFF"), c("#F1F2F4"), a); val rim = minOf(1f, .25f + a * 1.5f)
         return q.copy(kind = Kind.GLASS, base = intArrayOf(fill, fill), panel = alpha(fill, a), tile = white(if (p.dark) .13f else .38f), edge = white((if (p.dark) .34f else .8f) * rim), hi = 0, lo = Color.argb(if (p.dark) 90 else 46, 0, 0, 0))

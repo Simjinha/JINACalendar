@@ -115,7 +115,7 @@ class ShotTest {
         }
         for (s in listOf(Style.PLANNER, Style.KPI)) {
             val n = "c-${s.key}"; if (!want(n)) continue
-            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", 40, false)
+            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", 80, false)
             shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 5)).setup().get())
             shot("p-${s.key}", Robolectric.buildActivity(kr.nago.calendar.ui.PopupActivity::class.java, Intent().putExtra("list", true)).setup().get())
         }
@@ -127,6 +127,11 @@ class ShotTest {
             val k = Widgets.ALL[i]; val n = "c-wide-$i"; if (!want(n)) continue
             val id = Shadows.shadowOf(m).createWidget(k.cls, k.layout); Shadows.shadowOf(m).addBoundWidget(id, android.appwidget.AppWidgetProviderInfo().apply { provider = android.content.ComponentName(app, k.cls) })
             Prefs.setWidget(id, "", "dark", 40, false); shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup().get())
+        }
+        if (want("c-list")) { // 앱 설정의 위젯 테마 목록
+            listOf(1 to "kpi", 2 to "app").forEach { (i, st) -> val k = Widgets.ALL[i]; val id = Shadows.shadowOf(m).createWidget(k.cls, k.layout); Prefs.setWidget(id, st, "", 80, false) }
+            val a = Robolectric.buildActivity(MainActivity::class.java, Intent().putExtra("tab", "SET")).setup().get(); Shadows.shadowOf(Looper.getMainLooper()).idle()
+            find<android.widget.ScrollView>(a.window.decorView)!!.scrollTo(0, (430 * a.resources.displayMetrics.density).toInt()); shot("c-list", a)
         }
     }
     private inline fun <reified T : View> find(v: View): T? = search(v, T::class.java)
@@ -146,6 +151,18 @@ class ShotTest {
     @Test fun widgets() = widgetShots("w-", 40) { true }
     /** 위젯 고르기 화면에 쓰는 미리보기 */
     @Test fun previews() = widgetShots("pv-", 100) { true }
+    /** 테마를 입힌 위젯 */
+    @Test fun themed() {
+        val track = Music.track; Prefs.style = "planner"; Prefs.mode = "light"; Music.track = null
+        RuntimeEnvironment.getApplication().let { Shadows.shadowOf(it.packageManager).removeService(android.content.ComponentName(it, kr.nago.calendar.music.MusicService::class.java)) } // 기본 버전의 모습
+        for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) {
+            val n = "t-${s.key}-$mode-$i"; if (!want(n)) continue
+            Prefs.cover = (i + s.ordinal) % 5
+            one(n, k, 200 + i, if (i == 4) SizeF(340f, 150f) else SizeF(k.w.toFloat(), k.h.toFloat()), mode, 80, false, s.key)
+        }
+        for ((j, g) in listOf(0, 20, 50, 70, 100).withIndex()) for (s in listOf(Style.KPI, Style.VISION)) { val n = "t-glass-${s.key}-$j"; if (want(n)) one(n, Widgets.ALL[2], 220 + j, SizeF(340f, 380f), "dark", g, false, s.key) }
+        Music.track = track
+    }
     private fun widgetShots(pre: String, glass: Int, pick: (Widgets.Kind) -> Boolean) {
         for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) for (analog in listOf(false, true)) {
             if (analog && !k.clock || !pick(k)) continue
@@ -173,8 +190,8 @@ class ShotTest {
         val q = android.graphics.Paint(1); q.shader = android.graphics.LinearGradient(0f, 0f, w * .5f, h, if (dark) intArrayOf(0xFF15171C.toInt(), 0xFF2B2A2C.toInt(), 0xFF5A5148.toInt()) else intArrayOf(0xFFDDE6EE.toInt(), 0xFFF3EEE6.toInt(), 0xFFC9D8CB.toInt()), null, android.graphics.Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, h, q); q.shader = null
         val rnd = java.util.Random(3); repeat(70) { q.color = if (dark) (0x30 + rnd.nextInt(0x70)) shl 24 or 0xFFFFFF else (0x20 + rnd.nextInt(0x30)) shl 24 or 0x6A7F92; c.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h, 2f + rnd.nextFloat() * 7f, q) }
     }
-    private fun one(n: String, k: Widgets.Kind, id: Int, box: SizeF, mode: String, glass: Int, analog: Boolean) {
-            val app = RuntimeEnvironment.getApplication(); Prefs.setWidget(id, "", mode, glass, analog); val d = app.resources.displayMetrics.density
+    private fun one(n: String, k: Widgets.Kind, id: Int, box: SizeF, mode: String, glass: Int, analog: Boolean, style: String = "") {
+            val app = RuntimeEnvironment.getApplication(); Prefs.setWidget(id, style, mode, glass, analog); val d = app.resources.displayMetrics.density
             val w = (box.width * d).toInt(); val h = (box.height * d).toInt()
             val v = Scene(app, k, id, box).build().apply(app, FrameLayout(app))
             if (k.todo) {

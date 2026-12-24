@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import kr.nago.calendar.data.Event
+import kr.nago.calendar.data.Fmt
 import kr.nago.calendar.data.Prefs
 import kr.nago.calendar.theme.Style
 import kr.nago.calendar.theme.Theme
@@ -40,7 +41,7 @@ class PopupActivity : Base() {
     override fun onData() { refillSheets() }
 }
 
-/** 위젯마다 테마, 밝기, 유리 진하기, 시계 모양. 고르는 대로 저장하고 홈 화면에 바로 반영한다 */
+/** 위젯마다 테마, 강조색, 유리 진하기, 밝기, 시계 모양. 고르는 대로 저장하고 홈 화면에 바로 반영한다 */
 class WidgetConfigActivity : Base() {
     // 이름이 id이면 화면 상자 안에서 View.id와 섞인다(1.0에서 설정이 저장되지 않던 까닭)
     private var wid = AppWidgetManager.INVALID_APPWIDGET_ID
@@ -54,8 +55,8 @@ class WidgetConfigActivity : Base() {
         if (wid == AppWidgetManager.INVALID_APPWIDGET_ID) finish()
     }
 
-    private fun put(style: String = Prefs.widgetStyle(wid), mode: String = Prefs.widgetMode(wid), glass: Int = Prefs.widgetAlpha(wid), analog: Boolean = Prefs.widgetAnalog(wid), last: Boolean = true) {
-        Prefs.setWidget(wid, style, mode, glass, analog); show.refresh(); if (last) Widgets.refresh(this)
+    private fun put(style: String = Prefs.widgetStyle(wid), mode: String = Prefs.widgetMode(wid), glass: Int = Prefs.widgetAlpha(wid, style), analog: Boolean = Prefs.widgetAnalog(wid), accent: Int = Prefs.widgetAccent(wid), last: Boolean = true) {
+        Prefs.setWidget(wid, style, mode, glass, analog, accent); show.refresh(); if (last) Widgets.refresh(this)
     }
 
     override fun build() {
@@ -72,21 +73,27 @@ class WidgetConfigActivity : Base() {
     }
 
     private fun paint(rest: LinearLayout, clock: Boolean): Unit = rest.run {
-        removeAllViews(); val p = kit.p; val style = Prefs.widgetStyle(wid); val glass = Prefs.widgetAlpha(wid)
+        removeAllViews(); val p = kit.p; val style = Prefs.widgetStyle(wid); val glass = Prefs.widgetAlpha(wid); val again = { paint(rest, clock) }
+        add(kit.head("위젯 테마"), t = kit.dp(20))
+        add(kit.widgetStrip(wid) { put(style = it); again() }, t = kit.dp(10))
+        add(kit.head("강조색"), t = kit.dp(18))
+        add(kit.accentRow(Prefs.widgetAccent(wid), Theme.widget(this@WidgetConfigActivity, style, Prefs.widgetMode(wid), glass, -1).pri) { put(accent = it); again() }, t = kit.dp(4))
         fun words(v: Int) = "유리 진하기 $v%" + if (v == 0) " · 바탕 없음" else if (v == 100) " · 비치지 않음" else ""
-        val label = kit.head(words(glass)); add(label, t = kit.dp(20))
-        add(Slider(kit, glass / 100f) { v, end -> val n = Math.round(v * 20) * 5; label.text = words(n); if (n != Prefs.widgetAlpha(wid) || end) put(glass = n, last = end) }.apply { contentDescription = "유리 진하기" }, FILL, kit.dp(40), t = kit.dp(4))
+        val label = kit.head(words(glass)); add(label, t = kit.dp(16))
+        add(Slider(kit, glass / 100f) { v, end -> val n = Math.round(v * 20) * 5; label.text = words(n); if (n != Prefs.widgetAlpha(wid) || end) put(glass = n, last = end); if (end) again() }.apply { contentDescription = "유리 진하기" }, FILL, kit.dp(40), t = kit.dp(4))
         add(kit.text("왼쪽으로 갈수록 배경화면이 더 비쳐요.", 13f, 400, p.soft), l = kit.dp(4))
-        add(kit.head("글자색"), t = kit.dp(20))
-        add(kit.seg(listOf("" to "배경에 맞춤", "light" to "어두운 글자", "dark" to "밝은 글자"), Prefs.widgetMode(wid)) { put(mode = it); paint(rest, clock) }, t = kit.dp(10))
+        add(kit.head(if (style.isEmpty()) "글자색" else "밝기"), t = kit.dp(20))
+        add(kit.seg(if (style.isEmpty()) listOf("" to "배경에 맞춤", "light" to "어두운 글자", "dark" to "밝은 글자") else listOf("" to if (style == "app") "앱과 같게" else "배경에 맞춤", "light" to "라이트", "dark" to "다크"), Prefs.widgetMode(wid)) { put(mode = it); again() }, t = kit.dp(10))
         if (clock) {
             add(kit.head("시계"), t = kit.dp(20))
             add(kit.seg(listOf(false to "숫자 시계", true to "바늘 시계"), Prefs.widgetAnalog(wid)) { put(analog = it) }, t = kit.dp(10))
         }
-        add(kit.head("테마 (단추 색과 모서리)"), t = kit.dp(20))
-        add(kit.seg(listOf(true to "앱과 같게", false to "따로 고르기"), style.isEmpty()) { same -> put(style = if (same) "" else Prefs.style); paint(rest, clock) }, t = kit.dp(10))
-        if (style.isNotEmpty()) add(kit.styleStrip(style, p.dark, -1) { s: Style -> put(style = s.key); paint(rest, clock) }, t = kit.dp(16))
-        add(kit.text("고르는 대로 저장돼요.", 13f, 400, p.soft), t = kit.dp(18), l = kit.dp(4), b = kit.dp(6))
+        add(kit.button("모든 위젯에 이 테마 적용", height = 46, size = 14.5f) {
+            val m = AppWidgetManager.getInstance(this@WidgetConfigActivity); val all = Widgets.ALL.flatMap { k -> m.getAppWidgetIds(android.content.ComponentName(this@WidgetConfigActivity, k.cls)).toList() }
+            val back = Prefs.copyWidget(wid, all + 0); Widgets.refresh(this@WidgetConfigActivity)
+            toast("모든 위젯에 적용했어요. 새로 놓는 위젯도 이 테마예요.") { back(); Widgets.refresh(this@WidgetConfigActivity) }
+        }, t = kit.dp(22))
+        add(kit.text("고르는 대로 저장돼요.", 13f, 400, p.soft), t = kit.dp(14), l = kit.dp(4), b = kit.dp(6))
     }
 }
 
@@ -94,7 +101,7 @@ class WidgetConfigActivity : Base() {
 @android.annotation.SuppressLint("ViewConstructor")
 class WidgetPreview(private val k: Kit, private val kind: Widgets.Kind, private val wid: Int) : android.view.ViewGroup(k.ctx) {
     private val size = Widgets.size(k.ctx, kind, wid); private val d = k.pen.d; private val pad = k.dp(18); private var scale = 1f; private var queued = false
-    private val back = Wall.colors(k.ctx).ifEmpty { if (Wall.dark(k.ctx) ?: k.p.dark) listOf(0xFF1B1D21.toInt(), 0xFF4A4743.toInt()) else listOf(0xFFC9D3DD.toInt(), 0xFFE9E4DA.toInt()) }
+    private val back = wallColors(k)
     init { setWillNotDraw(false); clipToOutline = true; outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: android.view.View, o: android.graphics.Outline) = o.setRoundRect(0, 0, v.width, v.height, k.pen.dp(26f)) }; contentDescription = "위젯 미리보기"; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; fill() }
 
     /** 막대를 끄는 동안에는 그릴 수 있을 때만 */
@@ -122,12 +129,7 @@ class WidgetPreview(private val k: Kit, private val kind: Widgets.Kind, private 
     private fun width0() = this.width
     override fun onInterceptTouchEvent(e: android.view.MotionEvent) = true
 
-    override fun onDraw(c: android.graphics.Canvas) {
-        val a = back[0]; val b = back.getOrElse(1) { a }; val w = width.toFloat(); val h = height.toFloat(); val rad = k.pen.dp(26f); val q = k.pen.fill(a)
-        q.shader = android.graphics.LinearGradient(0f, 0f, w * .4f, h, a, Theme.mix(a, b, .8f), android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(0f, 0f, w, h, rad, rad, q)
-        for ((x, y, s) in listOf(Triple(.82f, .15f, .5f), Triple(.12f, .95f, .6f))) { val col = back.last(); q.shader = android.graphics.RadialGradient(x * w, y * h, s * w, Theme.alpha(Theme.mix(col, -1, .25f), .55f), Theme.alpha(col, 0f), android.graphics.Shader.TileMode.CLAMP); c.drawRoundRect(0f, 0f, w, h, rad, rad, q) }
-        q.shader = null
-    }
+    override fun onDraw(c: android.graphics.Canvas) = wallpaper(c, k.pen, back, width.toFloat(), height.toFloat(), k.pen.dp(26f))
 }
 
 /** 보낼 파일을 다른 앱에 잠깐 열어 주는 통로 */
@@ -150,5 +152,36 @@ class ShareProvider : ContentProvider() {
             File(dir(c), name).writeText(text)
             return Uri.Builder().scheme("content").authority("${c.packageName}.share").appendPath(name).build()
         }
+    }
+}
+
+private fun wallColors(k: Kit) = Wall.colors(k.ctx).ifEmpty { if (Wall.dark(k.ctx) ?: k.p.dark) listOf(0xFF1B1D21.toInt(), 0xFF4A4743.toInt()) else listOf(0xFFC9D3DD.toInt(), 0xFFE9E4DA.toInt()) }
+
+/** 배경화면에서 뽑은 색으로 비슷한 분위기만 낸다 */
+private fun wallpaper(c: android.graphics.Canvas, pen: kr.nago.calendar.theme.Pen, back: List<Int>, w: Float, h: Float, rad: Float) {
+    val a = back[0]; val b = back.getOrElse(1) { a }; val q = pen.fill(a); val clamp = android.graphics.Shader.TileMode.CLAMP
+    q.shader = android.graphics.LinearGradient(0f, 0f, w * .4f, h, a, Theme.mix(a, b, .8f), clamp); c.drawRoundRect(0f, 0f, w, h, rad, rad, q)
+    for ((x, y, s) in listOf(Triple(.82f, .15f, .5f), Triple(.12f, .95f, .6f))) { val col = back.last(); q.shader = android.graphics.RadialGradient(x * w, y * h, s * w, Theme.alpha(Theme.mix(col, -1, .25f), .55f), Theme.alpha(col, 0f), clamp); c.drawRoundRect(0f, 0f, w, h, rad, rad, q) }
+    q.shader = null
+}
+
+/** 위젯 테마 견본: 배경화면 위의 작은 위젯 */
+@android.annotation.SuppressLint("ViewConstructor")
+class WidgetThumb(private val k: Kit, private val th: kr.nago.calendar.theme.Palette, private val on: Boolean) : android.view.View(k.ctx) {
+    private val pen = kr.nago.calendar.theme.Pen(k.ctx, th).apply { depth = .55f }
+    override fun onDraw(c: android.graphics.Canvas) {
+        val w = width.toFloat(); val h = height.toFloat(); val rad = pen.dp(22f); fun dp(v: Float) = pen.dp(v)
+        wallpaper(c, k.pen, wallColors(k), w, h, rad)
+        val b = android.graphics.RectF(dp(12f), dp(14f), w - dp(12f), h - dp(14f)); pen.body(c, b, minOf(dp(th.radius * .75f), dp(18f)))
+        val x = b.left + dp(10f); val day = LocalDate.now()
+        pen.text(c, Fmt.en(day).substring(5, 8), x, b.top + dp(17f), dp(14.5f), kr.nago.calendar.theme.Fonts.TITLE, th.ink)
+        val r = android.graphics.RectF(b.right - dp(27f), b.top + dp(8f), b.right - dp(9f), b.top + dp(26f)); pen.primary(c, r, dp(9f), false)
+        pen.text(c, "${day.dayOfMonth}", r.centerX(), r.centerY(), dp(9f), 700, th.onPri, android.graphics.Paint.Align.CENTER)
+        listOf(th.money, th.me).forEachIndexed { i, q ->
+            val t = b.top + dp(34f) + i * dp(21f); r.set(b.left + dp(7f), t, b.right - dp(7f), t + dp(17f))
+            pen.panel(c, r, dp(7f), if (th.soft3d) kr.nago.calendar.theme.Look.BUTTON else kr.nago.calendar.theme.Look.FLAT)
+            pen.check(c, r.left + dp(9f), r.centerY(), dp(9f), q, i == 0); c.drawRoundRect(r.left + dp(18f), r.centerY() - dp(2f), r.left + dp(if (i == 0) 44f else 56f), r.centerY() + dp(2f), dp(2f), dp(2f), pen.fill(Theme.alpha(th.ink, .55f)))
+        }
+        val s = dp(if (on) 3f else 1f); c.drawRoundRect(s / 2, s / 2, w - s / 2, h - s / 2, rad - s / 2, rad - s / 2, k.pen.stroke(if (on) k.p.ink else Theme.alpha(k.p.ink, .22f), s))
     }
 }

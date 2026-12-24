@@ -195,6 +195,12 @@ class FlowTest {
             need("$s $dark $a 단추", p.onPri, p.pri, 4.5)
             for ((n, c) in listOf("돈" to p.money, "개인" to p.me, "일" to p.work)) { need("$s $dark $n 진한 띠", c.onSolid, c.solid, 4.5); need("$s $dark $n 옅은 띠", c.text, Theme.over(c.tint, back), 4.5) }
             for ((n, c) in listOf("일요일" to p.sun, "토요일" to p.sat, "글자" to p.ink, "작은 글자" to p.soft)) need("$s $dark $n", c, back, 4.5)
+            // 테마를 입힌 위젯. 뮤직 위젯은 몸체에 강조색이 한 겹 더 돈다
+            for (g in listOf(.2f, .5f, .7f, .8f, 1f)) { val q = Theme.tint(p, g); for (w in if (dark) listOf(0xFF000000.toInt(), 0xFF3A342F.toInt(), 0xFF5A5F66.toInt()) else listOf(-1, 0xFFDDE6EE.toInt(), 0xFFC9C2B4.toInt())) {
+                val at = Theme.over(q.panel, w); val body = Theme.over(Theme.alpha(q.wash, g), at)
+                for ((n, c) in listOf("글자" to q.ink, "작은 글자" to q.soft)) { need("$s $dark $a 테마 위젯 $g $n", c, at, 4.5); need("$s $dark $a 뮤직 몸체 $g $n", c, body, 4.5) }
+                for ((n, c) in listOf("돈" to q.money, "개인" to q.me, "일" to q.work)) need("$s $dark 테마 위젯 $g $n 띠", c.text, Theme.over(c.tint, at), 4.5)
+            } }
             // 위젯: 어두운 배경에는 밝은 글자, 밝은 배경에는 어두운 글자
             for (g in listOf(.2f, .4f, 1f)) { val q = Theme.clear(p, g); for (w in if (dark) listOf(0xFF000000.toInt(), 0xFF3A342F.toInt(), 0xFF5A5F66.toInt()) else listOf(-1, 0xFFDDE6EE.toInt(), 0xFFC9C2B4.toInt())) for ((n, c) in listOf("글자" to q.ink, "작은 글자" to q.soft)) need("$s $dark 위젯 $g $n", c, Theme.over(q.panel, w), 4.5) }
         }
@@ -210,8 +216,31 @@ class FlowTest {
         @Suppress("DEPRECATION") a.onBackPressed(); idle(); assertEquals("dark", Prefs.widgetMode(31)); assertEquals(Activity.RESULT_OK, shadowOf(a).resultCode)
         // 다시 열어도 그대로이고, 테마와 시계도 고르는 즉시 남는다
         val b = Robolectric.buildActivity(WidgetConfigActivity::class.java, Intent().putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 31)).setup().get(); idle()
-        b.press("따로 고르기"); b.press("프로스트 클라우드 테마"); b.press("바늘 시계"); assertEquals("frost", Prefs.widgetStyle(31)); assertTrue(Prefs.widgetAnalog(31)); assertEquals("dark", Prefs.widgetMode(31))
-        b.press("앱과 같게"); assertEquals("", Prefs.widgetStyle(31)); b.press("배경에 맞춤"); assertEquals("", Prefs.widgetMode(31)); b.press("완료"); assertTrue(b.isFinishing)
+        b.press("프로스트 클라우드 위젯 테마"); b.press("바늘 시계"); b.press("강조색 분홍"); assertEquals("frost", Prefs.widgetStyle(31)); assertEquals(1, Prefs.widgetAccent(31)); assertTrue(Prefs.widgetAnalog(31)); assertEquals("dark", Prefs.widgetMode(31))
+        b.press("다크"); b.press("앱과 같게 위젯 테마"); assertEquals("app", Prefs.widgetStyle(31)); b.press("투명 유리 위젯 테마"); assertEquals("", Prefs.widgetStyle(31)); b.press("배경에 맞춤"); assertEquals("", Prefs.widgetMode(31)); b.press("완료"); assertTrue(b.isFinishing)
+    }
+
+    /** 진하기는 투명 유리와 테마가 따로 기억하고, 모든 위젯에 적용하면 새 위젯까지 같아지며 되돌릴 수 있다 */
+    @Test fun widgetThemes() {
+        val a = place(2); val b = place(4); assertEquals("", Prefs.widgetStyle(a)); assertEquals(40, Prefs.widgetAlpha(a)); assertEquals(80, Prefs.widgetAlpha(a, "kpi"))
+        Prefs.setWidget(a, "", "", 20, false); Prefs.setWidget(b, "neu", "light", 90, true, 3)
+        val c = Robolectric.buildActivity(WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, a)).setup().get(); idle()
+        c.press("컬러 대시보드 위젯 테마"); assertEquals(80, Prefs.widgetAlpha(a)); c.press("투명 유리 위젯 테마"); assertEquals(20, Prefs.widgetAlpha(a)); c.press("컬러 대시보드 위젯 테마"); c.press("강조색 초록")
+        c.press("모든 위젯에 이 테마 적용"); assertEquals("kpi", Prefs.widgetStyle(b)); assertEquals(2, Prefs.widgetAccent(b)); assertEquals("", Prefs.widgetMode(b)); assertEquals(80, Prefs.widgetAlpha(b)); assertTrue("시계 모양은 그대로", Prefs.widgetAnalog(b)); assertEquals("새 위젯", "kpi", Prefs.widgetStyle(987))
+        c.press("되돌리기"); assertEquals("neu", Prefs.widgetStyle(b)); assertEquals(3, Prefs.widgetAccent(b)); assertEquals("light", Prefs.widgetMode(b)); assertEquals(90, Prefs.widgetAlpha(b)); assertEquals("", Prefs.widgetStyle(987)); assertEquals("kpi", Prefs.widgetStyle(a))
+        Prefs.dropWidget(b); assertEquals("", Prefs.widgetStyle(b)); assertEquals(80, Prefs.widgetAlpha(b, "neu"))
+        // 앱과 같게: 앱 테마와 강조색, 밝기를 따라간다
+        Prefs.setWidget(a, "app", "", 90, false); Prefs.style = "vision"; Prefs.mode = "dark"; Prefs.accent = 4
+        Theme.widget(app, a).let { assertEquals(Style.VISION, it.style); assertTrue(it.dark); assertEquals(Theme.get(Style.VISION, true, 4).pri, it.pri) }
+        Prefs.mode = "light"; assertFalse(Theme.widget(app, a).dark); Prefs.setWidget(a, "app", "", 90, false, 0); assertEquals(Theme.ACCENTS[0].second, Theme.widget(app, a).pri)
+    }
+
+    /** 앱 설정에서 놓인 위젯을 골라 바로 테마를 바꾼다 */
+    @Test fun widgetThemeFromApp() {
+        val id = place(2); Prefs.setWidget(id, "smoke", "", 80, false)
+        val m = Robolectric.buildActivity(MainActivity::class.java, Intent().putExtra("tab", "SET")).setup().get(); idle()
+        m.press("달력 위젯, 스모크 글래스")
+        val go = shadowOf(m).nextStartedActivity; assertEquals(WidgetConfigActivity::class.java.name, go.component!!.className); assertEquals(id, go.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0))
     }
 
     /** 폰에서 바로 설치하는 기본 버전: 알림 접근을 아예 선언하지 않는다 */

@@ -40,12 +40,29 @@ fun Kit.styleStrip(now: String, dark: Boolean, accent: Int, pick: (Style) -> Uni
     if (at > 1) post { scrollTo((at - 1) * dp(120), 0) }
 }
 
-fun Kit.accentRow(pick: (Int) -> Unit): View = row {
+/** 위젯 테마 고르기. 배경화면 빛깔 위에 작은 위젯을 그려 보여준다 */
+fun Kit.widgetStrip(id: Int, pick: (String) -> Unit): View = HorizontalScrollView(ctx).apply {
+    isHorizontalScrollBarEnabled = false; clipToPadding = false; clipChildren = false
+    val now = Prefs.widgetStyle(id); val all = listOf("" to "투명 유리", "app" to "앱과 같게") + Style.entries.map { it.key to it.label }; val at = all.indexOfFirst { it.first == now }
+    addView(row { all.forEachIndexed { i, (key, label) ->
+        add(column {
+            gravity = Gravity.CENTER_HORIZONTAL
+            add(WidgetThumb(this@widgetStrip, Theme.widget(ctx, key, Prefs.widgetMode(id), Prefs.widgetAlpha(id, key), Prefs.widgetAccent(id)), key == now), dp(112), dp(112))
+            add(text(label, 13f, if (key == now) 700 else 400, lines = 1).apply { gravity = Gravity.CENTER }, dp(116), WRAP, t = dp(8))
+            hit("$label 위젯 테마") { pick(key) }; isSelected = key == now
+        }, WRAP, WRAP, l = if (i == 0) 0 else dp(10))
+    } })
+    if (at > 1) post { scrollTo((at - 1) * dp(126), 0) }
+}
+
+fun widgetLook(id: Int): String = when (val s = Prefs.widgetStyle(id)) { "" -> "투명 유리"; "app" -> "앱과 같게 · ${Style.of(Prefs.style).label}"; else -> Style.of(s).label }
+
+fun Kit.accentRow(now: Int = Prefs.accent, base: Int = Theme.get(Style.of(Prefs.style), p.dark).pri, pick: (Int) -> Unit): View = row {
     val all = listOf("테마 기본" to null) + Theme.ACCENTS.map { it.first to (if (p.dark) it.third else it.second) }
     all.forEachIndexed { i, (name, color) ->
-        val on = Prefs.accent == i - 1
+        val on = now == i - 1
         add(Draw(ctx) { c ->
-            val cx = width / 2f; val r = pen.dp(14f); val col = color ?: Theme.get(Style.of(Prefs.style), p.dark).pri
+            val cx = width / 2f; val r = pen.dp(14f); val col = color ?: base
             if (on) c.drawCircle(cx, height / 2f, r + pen.dp(4.5f), pen.stroke(p.ink, pen.dp(2f)))
             c.drawCircle(cx, height / 2f, r, pen.fill(col))
             if (color == null) pen.text(c, "기본", cx, height / 2f, pen.dp(10f), 700, if (Theme.lum(col) > .4) 0xFF14181F.toInt() else -1, android.graphics.Paint.Align.CENTER)
@@ -75,9 +92,17 @@ fun MainActivity.settingsScreen(box: LinearLayout) = box.run {
     add(kit.text("${Style.of(Prefs.style).label} · ${Style.of(Prefs.style).desc}", 14f, 400, p.soft), l = kit.dp(4), t = kit.dp(4))
     add(themeBlock(), t = kit.dp(14))
 
+    val m = getSystemService(AppWidgetManager::class.java)
+    val on = Widgets.ALL.flatMap { k -> m.getAppWidgetIds(android.content.ComponentName(this@settingsScreen, k.cls)).let { ids -> ids.mapIndexed { i, id -> Triple(k, id, if (ids.size > 1) "${k.title} ${i + 1}" else k.title) } } }
+    // 놓은 위젯이 있을 때만. 없으면 아래의 안내로 충분하다
+    if (on.isNotEmpty()) section("위젯 테마") {
+        on.forEachIndexed { i, (k, id, name) -> if (i > 0) add(kit.line()); add(kit.item(k.icon, name, widgetLook(id)) { startActivity(Intent(this@settingsScreen, WidgetConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)) }.apply { contentDescription = "$name 위젯, ${widgetLook(id)}" }) }
+        add(kit.text("눌러서 테마, 강조색, 비치는 정도를 바꿔요. 홈 화면에서 위젯을 길게 눌러 설정을 열어도 돼요.", 13f, 400, p.soft), t = kit.dp(10))
+    }
+
     section("홈 화면 위젯") {
         Widgets.ALL.forEachIndexed { i, w -> if (i > 0) add(kit.line()); add(kit.item(w.icon, w.title, w.desc, kit.button("추가", height = 38, size = 14f) { pinWidget(w) })) }
-        add(kit.text("위젯마다 투명도, 글자색, 테마를 따로 고를 수 있어요. 놓인 위젯을 길게 눌러 설정(연필 또는 톱니)을 여세요.", 13f, 400, p.soft), t = kit.dp(10))
+        if (on.isEmpty()) add(kit.text("위젯을 홈 화면에 놓으면 여기에서 위젯 테마를 바꿀 수 있어요.", 13f, 400, p.soft), t = kit.dp(10))
     }
 
     section("뮤직 컨트롤") {

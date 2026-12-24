@@ -26,13 +26,13 @@ class WidgetArt(private val pen: Pen, single: Boolean = true) {
     private val p = pen.p
     init { pen.depth = .55f }
     /** 구역 모서리. 혼자 놓인 위젯은 폰의 위젯 모서리만큼 둥글게 */
-    val corner = if (p.soft3d) minOf(p.radius, 22f) else if (single) maxOf(p.radius, 24f) else 22f
+    val corner = if (p.raised) minOf(p.radius, 22f) else if (single) maxOf(p.radius, 24f) else 22f
     private fun dp(v: Float) = pen.dp(v)
 
     /** 구역 판. 그림자가 잘리지 않게 안쪽으로 살짝 들인다 */
     private fun panel(c: Canvas, w: Float, h: Float): RectF {
-        val m = dp(if (p.soft3d) 5f else .5f)
-        return RectF(m, m, dp(w) - m, dp(h) - m).also { pen.panel(c, it, dp(corner), if (p.soft3d) Look.BUTTON else Look.FLAT, if (p.soft3d) null else p.panel) }
+        val m = dp(if (p.raised) 5f else .5f)
+        return RectF(m, m, dp(w) - m, dp(h) - m).also { pen.body(c, it, dp(corner)) }
     }
 
     fun button(size: Float, icon: Int, primary: Boolean = false): Bitmap = pen.bitmap(dp(size).toInt(), dp(size).toInt()) { c ->

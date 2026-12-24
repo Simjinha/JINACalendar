@@ -49,17 +49,30 @@ object Prefs {
     var nextAlarm by long(0)
     val digestTime: LocalTime get() = LocalTime.of(digestAt / 60, digestAt % 60)
 
-    /** 위젯별 설정. 테마가 비어 있으면 앱과 같게, 밝기가 비어 있으면 배경화면에 맞춘다. glass는 유리의 진하기(%) */
-    fun widgetStyle(id: Int) = sp.getString("w$id.style", "")!!
-    fun widgetMode(id: Int) = sp.getString("w$id.mode", "")!!
-    fun widgetAlpha(id: Int) = sp.getInt("w$id.glass", 40)
+    /**
+     * 위젯별 설정. 0번은 새로 놓는 위젯의 기본값.
+     * style: 비어 있으면 색 없는 투명 유리, "app"이면 앱과 같은 테마, 아니면 테마 이름. mode: 비어 있으면 자동.
+     * 유리 진하기(%)는 투명 유리(glass)와 테마(tone)가 따로 기억한다. accent: -1이면 테마의 색
+     */
+    private fun wkey(id: Int, k: String) = if (sp.contains("w$id.$k")) "w$id.$k" else "w0.$k"
+    fun widgetStyle(id: Int) = sp.getString(wkey(id, "style"), "")!!
+    fun widgetMode(id: Int) = sp.getString(wkey(id, "mode"), "")!!
+    fun widgetAlpha(id: Int, style: String = widgetStyle(id)) = if (style.isEmpty()) sp.getInt(wkey(id, "glass"), 40) else sp.getInt(wkey(id, "tone"), 80)
+    fun widgetAccent(id: Int) = sp.getInt(wkey(id, "accent"), -1)
     fun widgetAnalog(id: Int) = sp.getBoolean("w$id.analog", false)
-    fun setWidget(id: Int, style: String, mode: String, alpha: Int, analog: Boolean) =
-        sp.edit().putString("w$id.style", style).putString("w$id.mode", mode).putInt("w$id.glass", alpha).putBoolean("w$id.analog", analog).apply()
+    fun setWidget(id: Int, style: String, mode: String, alpha: Int, analog: Boolean, accent: Int = -1) =
+        sp.edit().putString("w$id.style", style).putString("w$id.mode", mode).putInt(if (style.isEmpty()) "w$id.glass" else "w$id.tone", alpha).putInt("w$id.accent", accent).putBoolean("w$id.analog", analog).apply()
+    /** 테마만 옮긴다. 시계 모양은 위젯마다 그대로. 돌려주는 것을 부르면 되돌린다 */
+    fun copyWidget(from: Int, to: List<Int>): () -> Unit {
+        val keys = to.filter { it != from }.flatMap { id -> listOf("style", "mode", "glass", "tone", "accent").map { "w$id.$it" } }; val old = sp.all.filterKeys { it in keys }
+        val style = widgetStyle(from); val mode = widgetMode(from); val glass = widgetAlpha(from, ""); val tone = widgetAlpha(from, "app"); val accent = widgetAccent(from)
+        sp.edit().apply { for (id in to) if (id != from) { putString("w$id.style", style); putString("w$id.mode", mode); putInt("w$id.glass", glass); putInt("w$id.tone", tone); putInt("w$id.accent", accent) } }.apply()
+        return { sp.edit().apply { keys.forEach { k -> when (val v = old[k]) { is String -> putString(k, v); is Int -> putInt(k, v); else -> remove(k) } } }.apply() }
+    }
 
     /** 위젯이 보고 있는 달(yyyy-MM)과 날. 비어 있으면 오늘 */
     fun widgetMonth(id: Int) = sp.getString("w$id.month", "")!!
     fun widgetDay(id: Int) = sp.getString("w$id.day", "")!!
     fun setWidgetView(id: Int, month: String, day: String) = sp.edit().putString("w$id.month", month).putString("w$id.day", day).apply()
-    fun dropWidget(id: Int) = sp.edit().apply { listOf("style", "mode", "alpha", "glass", "analog", "month", "day").forEach { remove("w$id.$it") } }.apply()
+    fun dropWidget(id: Int) = sp.edit().apply { listOf("style", "mode", "alpha", "glass", "tone", "accent", "analog", "month", "day").forEach { remove("w$id.$it") } }.apply()
 }

@@ -100,6 +100,19 @@ class Pen(val ctx: Context, val p: Palette, val d: Float = ctx.resources.display
         else glassPanel(c, box, rad, look, color ?: if (look == Look.RAISED) p.panel else p.tile)
     }
 
+    /** 위젯 바탕. 테마를 입혔으면 그 테마의 바탕빛을 통째로 비치게 깐다 */
+    fun body(c: Canvas, box: RectF, radius: Float) {
+        if (p.raised) return panel(c, box, radius, Look.BUTTON, p.panel)
+        if (!p.tinted) return glassPanel(c, box, min(radius, min(box.width(), box.height()) / 2), Look.FLAT, p.panel)
+        val rad = min(radius, min(box.width(), box.height()) / 2); if (box.width() < 1 || box.height() < 1) return
+        if (p.glass > 0f) {
+            val n = c.saveLayerAlpha(box, (p.glass * 255).toInt())
+            c.clipPath(Path().apply { addRoundRect(box, rad, rad, Path.Direction.CW) }); c.translate(box.left, box.top); sky(c, box.width(), box.height())
+            c.restoreToCount(n)
+        }
+        rim(c, box, rad, minOf(1f, .25f + p.glass) * .8f)
+    }
+
     private fun softPanel(c: Canvas, box: RectF, rad: Float, look: Look, color: Int) {
         if (look == Look.FLAT) { c.drawRoundRect(box, rad, rad, fill(color)); return }
         val (off, blur) = when (look) { Look.RAISED -> 6f * depth to 12f * depth; Look.BUTTON -> 3.2f * depth to 6.4f * depth; else -> 2.5f to 5f }
