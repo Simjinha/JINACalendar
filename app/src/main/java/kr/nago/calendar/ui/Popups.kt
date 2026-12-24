@@ -80,7 +80,8 @@ class WidgetConfigActivity : Base() {
         add(kit.accentRow(Prefs.widgetAccent(wid), Theme.widget(this@WidgetConfigActivity, style, Prefs.widgetMode(wid), glass, -1).pri) { put(accent = it); again() }, t = kit.dp(4))
         fun words(v: Int) = "유리 진하기 $v%" + if (v == 0) " · 바탕 없음" else if (v == 100) " · 비치지 않음" else ""
         val label = kit.head(words(glass)); add(label, t = kit.dp(16))
-        add(Slider(kit, glass / 100f) { v, end -> val n = Math.round(v * 20) * 5; label.text = words(n); if (n != Prefs.widgetAlpha(wid) || end) put(glass = n, last = end); if (end) again() }.apply { contentDescription = "유리 진하기" }, FILL, kit.dp(40), t = kit.dp(4))
+        add(Slider(kit, glass / 100f) { v, end -> val n = Math.round(v * 20) * 5; label.text = words(n); if (n != Prefs.widgetAlpha(wid) || end) put(glass = n, last = end); if (end) rest.post(again) }.apply { // 터치가 끝나기 전에 화면을 갈아 끼우지 않는다
+            contentDescription = "유리 진하기" }, FILL, kit.dp(40), t = kit.dp(4))
         add(kit.text("왼쪽으로 갈수록 배경화면이 더 비쳐요.", 13f, 400, p.soft), l = kit.dp(4))
         if (!Prefs.widgetWhite(style)) { // 화이트는 늘 하얗다
             add(kit.head(if (style.isEmpty()) "글자색" else "밝기"), t = kit.dp(20))

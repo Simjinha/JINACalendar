@@ -56,6 +56,16 @@ public class SmokeTest {
     private void type(Activity a, String s) { EditText e = null; for (View v : views(a)) if (v instanceof EditText) e = (EditText) v; e.setText(s); }
     private void send(String n, Intent i) throws Exception { this.<BroadcastReceiver>cls(n).getDeclaredConstructor().newInstance().onReceive(app(), i); }
 
+    /** 위젯 진하기 막대를 손가락처럼 끌고 놓는다 */
+    private void slide(Activity a, float from, float to) {
+        View v = null; for (View x : views(a)) if ("유리 진하기".contentEquals(x.getContentDescription() == null ? "" : x.getContentDescription())) v = x;
+        assertNotNull(v); v.requestRectangleOnScreen(new android.graphics.Rect(0, 0, v.getWidth(), v.getHeight()), true); idle();
+        int[] at = new int[2]; v.getLocationInWindow(at); float y = at[1] + v.getHeight() / 2f; long t = android.os.SystemClock.uptimeMillis(); View d = a.getWindow().getDecorView();
+        float[] xs = {from, from, (from + to) / 2, to, to}; int[] acts = {0, 2, 2, 2, 1};
+        for (int i = 0; i < xs.length; i++) { android.view.MotionEvent e = android.view.MotionEvent.obtain(t, t + 16 * i, acts[i], at[0] + v.getWidth() * xs[i], y, 0); d.dispatchTouchEvent(e); e.recycle(); }
+        idle(); d.requestLayout(); idle(); d.draw(new android.graphics.Canvas(android.graphics.Bitmap.createBitmap(d.getWidth(), d.getHeight(), android.graphics.Bitmap.Config.ARGB_8888)));
+    }
+
     @Test public void walk() throws Exception {
         assertEquals("kr.nago.calendar.App", app().getClass().getName());
         Activity a = open("ui.MainActivity", new Intent());
@@ -70,7 +80,7 @@ public class SmokeTest {
         }
         open("ui.MainActivity", new Intent().putExtra("weather", true)).finish(); open("ui.MainActivity", new Intent().putExtra("day", today)).finish();
         open("ui.PopupActivity", new Intent().putExtra("list", true)).finish();
-        Activity c = open("ui.WidgetConfigActivity", new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)); press(c, "바늘 시계"); press(c, "밝은 글자"); press(c, "완료"); assertEquals(Activity.RESULT_OK, shadowOf(c).getResultCode());
+        Activity c = open("ui.WidgetConfigActivity", new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 7)); press(c, "바늘 시계"); press(c, "밝은 글자"); slide(c, .9f, .3f); slide(c, .2f, .6f); press(c, "완료"); assertEquals(Activity.RESULT_OK, shadowOf(c).getResultCode());
     }
 
     @Test public void widgets() throws Exception {

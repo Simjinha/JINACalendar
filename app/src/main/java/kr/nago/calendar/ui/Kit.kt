@@ -241,7 +241,9 @@ class Slider(private val k: Kit, value: Float, private val enabledDrag: Boolean 
         val pad = k.pen.dp(9f); val v = ((e.x - pad) / (width - 2 * pad)).coerceIn(0f, 1f)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { drag = true; parent.requestDisallowInterceptTouchEvent(true) }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { drag = false; value = v; change(v, true); return true }
+            MotionEvent.ACTION_UP -> { if (drag) { drag = false; value = v; change(v, true) }; return true }
+            // 끊긴 터치의 좌표는 뜻이 없으니 마지막 값을 남긴다. 놓은 뒤 화면을 다시 그리면 지워지는 막대에도 이것이 오는데, 그때는 이미 끝났으므로 무시한다
+            MotionEvent.ACTION_CANCEL -> { if (drag) { drag = false; change(value, true) }; return true }
         }
         drag = false; value = v; drag = true; change(v, false); return true
     }
