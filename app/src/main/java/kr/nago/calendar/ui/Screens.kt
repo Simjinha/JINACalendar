@@ -14,12 +14,15 @@ import kr.nago.calendar.data.Agenda
 import kr.nago.calendar.data.Cat
 import kr.nago.calendar.data.Fmt
 import kr.nago.calendar.data.Holidays
+import kr.nago.calendar.data.Prefs
 import kr.nago.calendar.music.Music
 import kr.nago.calendar.theme.Look
+import kr.nago.calendar.theme.MusicNow
 import kr.nago.calendar.theme.Theme
 import kr.nago.calendar.theme.WeatherArt
 import kr.nago.calendar.weather.Place
 import kr.nago.calendar.weather.WeatherRepo
+import kr.nago.calendar.widget.Widgets
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -114,7 +117,7 @@ private fun MainActivity.weatherCard(): View = kit.card {
 fun MainActivity.weatherSheet() { sheet(live = true) { _ ->
     val p = kit.p; val w = WeatherRepo.now
     add(kit.row {
-        add(kit.column { add(kit.title("Weather", 27f)); add(kit.text(kr.nago.calendar.data.Prefs.place + if (w == null) "" else " · ${Fmt.time(java.time.Instant.ofEpochMilli(w.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime())}에 받음", 13.5f, 400, p.soft), t = kit.dp(3)) }, 0, WRAP, 1f)
+        add(kit.column { add(kit.title("Weather", 27f)); add(kit.text(Prefs.place + if (w == null) "" else " · ${Fmt.time(java.time.Instant.ofEpochMilli(w.at).atZone(java.time.ZoneId.systemDefault()).toLocalTime())}에 받음", 13.5f, 400, p.soft), t = kit.dp(3)) }, 0, WRAP, 1f)
         add(kit.iconBtn(R.drawable.ic_pin, "지역 바꾸기", 40) { placeSheet() }, kit.dp(40), kit.dp(40), r = kit.dp(10))
         add(kit.iconBtn(R.drawable.ic_refresh, "새로 받기", 40) { refreshWeather(true) }, kit.dp(40), kit.dp(40))
     })
@@ -175,20 +178,13 @@ fun MainActivity.placeSheet() { sheet { sh ->
 // ─────────── 음악 ───────────
 
 fun MainActivity.musicCard(): View = kit.card {
-    val p = kit.p; val t = Music.track; val ok = Music.allowed()
-    add(kit.row {
-        add(Draw(context) { c ->
-            val r = RectF(0f, 0f, width.toFloat(), height.toFloat()); val rad = kit.pen.dp(16f)
-            kit.pen.panel(c, r, rad, Look.BUTTON)
-            val b = t?.art
-            if (b != null) { c.save(); c.clipPath(Path().apply { addRoundRect(r, rad, rad, Path.Direction.CW) }); c.drawBitmap(b, null, r, Paint(Paint.FILTER_BITMAP_FLAG)); c.restore() }
-            else { c.save(); c.clipPath(Path().apply { addRoundRect(r, rad, rad, Path.Direction.CW) }); kr.nago.calendar.theme.Covers.paint(c, r, t?.title?.hashCode() ?: kr.nago.calendar.data.Prefs.cover); c.restore() }
-        }, kit.dp(76), kit.dp(76), r = kit.dp(16))
-        add(kit.column {
-            add(if (t != null) kit.text(t.title, 17.5f, 700, p.ink, 1) else kit.title(if (ok) "Nothing Playing" else if (Music.audible()) "Now Playing" else "My Music", 22f, p.ink, 1))
-            add(kit.text(t?.artist ?: if (ok) "음악 앱에서 재생하면 여기에 나타나요" else if (Music.readable) "곡 이름을 보려면 알림 접근을 켜 주세요" else "눌러서 음악 앱 열기", 13.5f, 400, p.soft, 2), t = kit.dp(4))
-        }.also { v -> if (t != null) kit.tap(v, "${t.app} 열기") { Music.openIntent()?.let { runCatching { startActivity(it) } } } else if (!Music.readable) kit.tap(v, "음악 앱 열기") { runCatching { startActivity(Music.appIntent()) }.onFailure { toast("음악 앱을 찾지 못했어요.") } } }, 0, WRAP, 1f)
-    })
+    val p = kit.p; val t = Music.track; val ok = Music.allowed(); val on = t?.playing ?: Music.audible()
+    val now = if (t != null) MusicNow(t.title, t.artist, t.art, t.title.hashCode(), on, at = if (t.duration > 0) (Music.position().toFloat() / t.duration).coerceIn(0f, 1f) else .3f)
+        else MusicNow(if (ok) "Nothing Playing" else if (on) "Now Playing" else "My Music", if (ok) "음악 앱에서 재생하면 여기에 나타나요" else if (Music.readable) "곡 이름을 보려면 알림 접근을 켜 주세요" else "눌러서 음악 앱 열기", null, Prefs.cover, on)
+    add(PlayerView(kit, now, Prefs.player != "lp").also { v ->
+        if (t != null) kit.tap(v, "${t.title}, ${t.artist}. ${t.app} 열기") { Music.openIntent()?.let { runCatching { startActivity(it) } } } else if (!Music.readable) kit.tap(v, "${now.title}. 음악 앱 열기") { runCatching { startActivity(Music.appIntent()) }.onFailure { toast("음악 앱을 찾지 못했어요.") } }
+        else v.contentDescription = "${now.title}. ${now.sub}"
+    }, FILL, kit.dp(if (Prefs.player != "lp") 132 else 116))
     if (t != null && t.duration > 0) {
         fun f(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
         val a = kit.text(f(Music.position()), 12f, 400, p.soft)
@@ -200,9 +196,9 @@ fun MainActivity.musicCard(): View = kit.card {
     }
     add(kit.row {
         gravity = Gravity.CENTER
-        add(kit.iconBtn(R.drawable.ic_prev, "이전 곡", 46) { Music.send(Music.Cmd.PREV) }, kit.dp(46), kit.dp(46))
-        add(kit.iconBtn(if (t?.playing ?: Music.audible()) R.drawable.ic_pause else R.drawable.ic_play, if (t?.playing ?: Music.audible()) "일시정지" else "재생", 60, true) { Music.send(Music.Cmd.TOGGLE); ui.postDelayed({ refreshMusic() }, 500) }, kit.dp(60), kit.dp(60), l = kit.dp(26), r = kit.dp(26))
-        add(kit.iconBtn(R.drawable.ic_next, "다음 곡", 46) { Music.send(Music.Cmd.NEXT) }, kit.dp(46), kit.dp(46))
+        add(kit.iconBtn(R.drawable.ic_prev, "이전 곡", 50) { Widgets.skip(context, Music.Cmd.PREV) }, kit.dp(50), kit.dp(50))
+        add(kit.iconBtn(if (on) R.drawable.ic_pause else R.drawable.ic_play, if (on) "일시정지" else "재생", 56, true) { Music.send(Music.Cmd.TOGGLE); ui.postDelayed({ refreshMusic() }, 500) }, kit.dp(96), kit.dp(56), l = kit.dp(18), r = kit.dp(18))
+        add(kit.iconBtn(R.drawable.ic_next, "다음 곡", 50) { Widgets.skip(context, Music.Cmd.NEXT) }, kit.dp(50), kit.dp(50))
     }, t = kit.dp(if (t != null && t.duration > 0) 6 else 16))
     if (!ok && Music.readable) add(kit.button("알림 접근 켜기", false, null, 44) { musicGuide() }, t = kit.dp(16))
 }.also { musicView = it }

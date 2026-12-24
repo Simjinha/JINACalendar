@@ -11,8 +11,8 @@ android {
         applicationId = "kr.nago.calendar"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.3.1"
+        versionCode = 7
+        versionName = "1.4.0"
     }
 
     // basic: 폰에서 바로 설치. full: 곡 정보까지 읽지만 Play 프로텍트 때문에 PC(adb)로 설치

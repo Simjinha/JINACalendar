@@ -20,6 +20,7 @@ import kr.nago.calendar.data.Prefs
 import kr.nago.calendar.theme.Style
 import kr.nago.calendar.theme.Theme
 import kr.nago.calendar.theme.Wall
+import kr.nago.calendar.widget.Skin
 import kr.nago.calendar.widget.Widgets
 import java.io.File
 import java.time.LocalDate
@@ -45,6 +46,7 @@ class PopupActivity : Base() {
 class WidgetConfigActivity : Base() {
     // 이름이 id이면 화면 상자 안에서 View.id와 섞인다(1.0에서 설정이 저장되지 않던 까닭)
     private var wid = AppWidgetManager.INVALID_APPWIDGET_ID
+    private var kind: Widgets.Kind? = null
     private lateinit var box: LinearLayout; private lateinit var foot: FrameLayout; private lateinit var show: WidgetPreview
 
     override fun onCreate(s: Bundle?) {
@@ -60,12 +62,12 @@ class WidgetConfigActivity : Base() {
     }
 
     override fun build() {
-        val kind = AppWidgetManager.getInstance(this).getAppWidgetInfo(wid)?.provider?.className
-        show = WidgetPreview(kit, Widgets.ALL.firstOrNull { it.cls.name == kind } ?: Widgets.ALL[0], wid)
+        val cls = AppWidgetManager.getInstance(this).getAppWidgetInfo(wid)?.provider?.className; kind = Widgets.ALL.firstOrNull { it.cls.name == cls }
+        show = WidgetPreview(kit, kind ?: Widgets.ALL[0], wid)
         box = kit.column(); foot = FrameLayout(this).apply { clipChildren = false; clipToPadding = false; addView(kit.button("완료", true) { finish() }, FILL, WRAP) }
         stage.addView(kit.column { clipChildren = true; add(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(box, FILL, WRAP) }, FILL, 0, 1f); add(foot, FILL, WRAP) }, FILL, FILL)
         box.add(kit.title("Widget", 32f)); box.add(show, FILL, WRAP, t = kit.dp(14))
-        val rest = kit.column(); box.add(rest); paint(rest, kind == null || Widgets.hasClock(kind))
+        val rest = kit.column(); box.add(rest); paint(rest, cls == null || Widgets.hasClock(cls))
     }
     override fun onInsets() {
         val side = maxOf(kit.dp(18), (resources.displayMetrics.widthPixels - kit.dp(600)) / 2)
@@ -74,6 +76,11 @@ class WidgetConfigActivity : Base() {
 
     private fun paint(rest: LinearLayout, clock: Boolean): Unit = rest.run {
         removeAllViews(); val p = kit.p; val style = Prefs.widgetStyle(wid); val glass = Prefs.widgetAlpha(wid); val again = { paint(rest, clock) }
+        kind?.takeIf { it.music }?.let { k ->
+            val skins = if (k.clock) listOf(Skin.LP, Skin.TAPE) else listOf(Skin.LP, Skin.WHEEL, Skin.TAPE)
+            add(kit.head("플레이어 모양"), t = kit.dp(20))
+            add(kit.seg(skins.map { it to it.label }, Skin.of(Prefs.widgetDeck(wid)) ?: k.skin) { Prefs.setWidgetDeck(wid, it.key); show.refresh(); Widgets.refresh(this@WidgetConfigActivity) }, t = kit.dp(10))
+        }
         add(kit.head("위젯 테마"), t = kit.dp(20))
         add(kit.widgetStrip(wid) { put(style = it); again() }, t = kit.dp(10))
         add(kit.head("강조색"), t = kit.dp(18))

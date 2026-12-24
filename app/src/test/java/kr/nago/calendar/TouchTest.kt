@@ -29,6 +29,7 @@ import java.time.LocalDate
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = App::class, qualifiers = "ko-rKR-w400dp-h860dp-420dpi")
 class TouchTest {
+    @get:org.junit.Rule val settle = Settle()
     private val app get() = RuntimeEnvironment.getApplication()
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(800))
     private fun all(v: View): List<View> = listOf(v) + ((v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { all(g.getChildAt(it)) } } ?: emptyList())

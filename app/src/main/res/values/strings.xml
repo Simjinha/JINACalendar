@@ -15,4 +15,6 @@
   <string name="widget_music_desc">턴테이블. 재생, 이전, 다음, 소리 크기</string>
   <string name="widget_wheel">나고 클릭휠</string>
   <string name="widget_wheel_desc">클릭휠 플레이어. 커버와 휠로 조작</string>
+  <string name="widget_tape">나고 카세트</string>
+  <string name="widget_tape_desc">카세트테이프 모양 플레이어. 재생, 이전, 다음, 소리 크기</string>
 </resources>

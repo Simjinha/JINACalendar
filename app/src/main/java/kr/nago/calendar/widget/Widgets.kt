@@ -26,6 +26,7 @@ import kr.nago.calendar.data.Prefs
 import kr.nago.calendar.data.Store
 import kr.nago.calendar.music.Music
 import kr.nago.calendar.theme.MonthModel
+import kr.nago.calendar.theme.MusicNow
 import kr.nago.calendar.theme.Pen
 import kr.nago.calendar.theme.Theme
 import kr.nago.calendar.ui.MainActivity
@@ -38,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** 홈 화면 위젯. 구역마다 그림 한 장을 그리고 그 위에 누르는 칸을 얹는다 */
 object Widgets {
-    class Kind(val cls: Class<out AppWidgetProvider>, val title: String, val desc: String, val icon: Int, val layout: Int, val clock: Boolean = false, val cal: Boolean = false, val todo: Boolean = false, val music: Boolean = false, val wheel: Boolean = false, val w: Int = 340, val h: Int = 200)
+    class Kind(val cls: Class<out AppWidgetProvider>, val title: String, val desc: String, val icon: Int, val layout: Int, val clock: Boolean = false, val cal: Boolean = false, val todo: Boolean = false, val music: Boolean = false, val skin: Skin = Skin.LP, val w: Int = 340, val h: Int = 200)
 
     val ALL = listOf(
         Kind(AllWidget::class.java, "올인원", "시계·날씨·달력·할일·뮤직을 한 번에 (4×5)", R.drawable.ic_widgets, R.layout.w_all, true, true, true, true, w = 344, h = 560),
@@ -46,7 +47,8 @@ object Widgets {
         Kind(MonthWidget::class.java, "달력", "한 달 일정, 달 넘기기 (4×4)", R.drawable.ic_calendar, R.layout.w_solo, cal = true, h = 400),
         Kind(TodoWidget::class.java, "할일", "눌러서 바로 체크 (4×3)", R.drawable.ic_list, R.layout.w_solo, todo = true, h = 290),
         Kind(MusicWidget::class.java, "턴테이블", "음악 조작과 소리 크기 (4×1)", R.drawable.ic_music, R.layout.w_solo, music = true, h = 92),
-        Kind(WheelWidget::class.java, "클릭휠", "커버와 휠로 음악 조작 (2×3)", R.drawable.ic_music, R.layout.w_solo, music = true, wheel = true, w = 170, h = 300),
+        Kind(WheelWidget::class.java, "클릭휠", "커버와 휠로 음악 조작 (2×3)", R.drawable.ic_music, R.layout.w_solo, music = true, skin = Skin.WHEEL, w = 170, h = 300),
+        Kind(TapeWidget::class.java, "카세트", "카세트테이프 모양 플레이어 (4×2)", R.drawable.ic_music, R.layout.w_solo, music = true, skin = Skin.TAPE, w = 340, h = 180),
     )
 
     fun hasClock(cls: String) = ALL.any { it.clock && it.cls.name == cls }
@@ -75,6 +77,13 @@ object Widgets {
     fun music(ctx: Context, pending: BroadcastReceiver.PendingResult? = null) {
         val app = ctx.applicationContext
         io.execute { try { all(app) { k, id -> if (k.music) { val v = RemoteViews(app.packageName, k.layout); Scene(app, k, id).music(v); AppWidgetManager.getInstance(app).partiallyUpdateAppWidget(id, v) } } } finally { pending?.finish() } }
+    }
+
+    /** 이전 곡, 다음 곡. 곡이 바뀐 것을 알 수 없는 버전에서는 임시 커버를 넘겨 눌린 것을 보여준다 */
+    fun skip(ctx: Context, cmd: Music.Cmd, pending: BroadcastReceiver.PendingResult? = null) {
+        runCatching { Music.send(cmd) }.onFailure { Log.w("Nago", "음악 조작 실패", it) }
+        if (Music.allowed()) { pending?.finish(); return }
+        Prefs.cover = Math.floorMod(Prefs.cover + if (cmd == Music.Cmd.NEXT) 1 else -1, kr.nago.calendar.theme.Covers.COUNT); Music.tell(); pending?.let { p -> io.execute { p.finish() } }
     }
 
     private inline fun all(app: Context, f: (Kind, Int) -> Unit) {
@@ -207,13 +216,13 @@ class Scene(private val ctx: Context, private val k: Widgets.Kind, private val i
     }
 
     /** 뮤직 구역의 모양과 누르는 자리 */
-    val deck by lazy { MusicArt(pen, inW, musicH, if (single) MusicArt.form(k.wheel, inW, musicH) else Form.BAR, art.corner) }
+    val deck by lazy { val s = Skin.of(Prefs.widgetDeck(id)) ?: k.skin; MusicArt(pen, s, inW, musicH, if (single) MusicArt.form(s, inW, musicH) else Form.BAR, art.corner) }
 
     fun music(v: RemoteViews) {
-        val t = Music.track; val ok = Music.allowed(); val turn = deck.form == Form.TURN || deck.form == Form.STACK
+        val t = Music.track; val ok = Music.allowed(); val turn = deck.form == Form.ROW || deck.form == Form.STACK
         fun f(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
         val timed = turn && t != null && t.duration > 0; val ticking = timed && t!!.playing
-        val now = if (t != null) MusicNow(if (turn && !deck.brief) "${t.artist} / ${t.title}" else t.title, if (timed) "Duration: ${f(Music.position())} / ${f(t.duration)}" else if (turn) t.app else t.artist, t.art, t.title.hashCode(), t.playing, Music.volume())
+        val now = if (t != null) MusicNow(if (turn && !deck.brief) "${t.artist} / ${t.title}" else t.title, if (timed) "Duration: ${f(Music.position())} / ${f(t.duration)}" else if (turn) t.app else t.artist, t.art, t.title.hashCode(), t.playing, Music.volume(), if (t.duration > 0) (Music.position().toFloat() / t.duration).coerceIn(0f, 1f) else .3f)
             else MusicNow(if (ok) "Nothing Playing" else "My Music", if (ok) "음악을 틀면 여기에 보여요" else if (Music.readable) "눌러서 곡 정보 켜기" else "눌러서 음악 앱 열기", null, Prefs.cover, if (ok) false else null, Music.volume())
         v.setImageViewBitmap(R.id.music_img, pen.bitmap(px(inW), px(musicH)) { deck.draw(it, now, ticking) })
         fun place(id: Int, r: android.graphics.RectF) { v.show(id, true); v.setViewPadding(id, (r.left * real).toInt(), (r.top * real).toInt(), ((inW - r.right) * real).toInt(), ((musicH - r.bottom) * real).toInt()) }
@@ -258,6 +267,7 @@ class MonthWidget : NagoWidget()
 class TodoWidget : NagoWidget()
 class MusicWidget : NagoWidget()
 class WheelWidget : NagoWidget()
+class TapeWidget : NagoWidget()
 
 /** 위젯에서 누른 것을 받는다 */
 class WidgetActions : BroadcastReceiver() {
@@ -269,9 +279,7 @@ class WidgetActions : BroadcastReceiver() {
             "day" -> { val d = Event.day(arg); Prefs.setWidgetView(id, d?.let { YearMonth.from(it).toString() } ?: "", if (d == null || d == LocalDate.now()) "" else arg); Widgets.refresh(ctx, goAsync()) }
             "music" -> {
                 val cmd = Music.Cmd.entries.firstOrNull { it.name == arg } ?: return
-                runCatching { Music.send(cmd) }.onFailure { Log.w("Nago", "음악 조작 실패", it) }
-                // 곡이 바뀐 것을 알 수 없는 버전에서는 임시 커버를 넘겨 눌린 것을 보여준다
-                if (!Music.allowed() && cmd != Music.Cmd.TOGGLE) { Prefs.cover = Math.floorMod(Prefs.cover + if (cmd == Music.Cmd.NEXT) 1 else -1, kr.nago.calendar.theme.Covers.COUNT); Widgets.music(ctx, goAsync()) }
+                if (cmd == Music.Cmd.TOGGLE) runCatching { Music.send(cmd) }.onFailure { Log.w("Nago", "음악 조작 실패", it) } else Widgets.skip(ctx, cmd, goAsync())
             }
             "volume" -> { runCatching { Music.nudge(arg) }.onFailure { Log.w("Nago", "소리 크기를 바꾸지 못함", it) }; Widgets.music(ctx, goAsync()) }
         }

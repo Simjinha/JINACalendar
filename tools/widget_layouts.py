@@ -68,21 +68,21 @@ write('w_loading.xml', tag('FrameLayout', tag('TextView', text='나고캘린더'
 D = RES / 'drawable'
 def d(n, s): (D / n).write_text(HEAD + s.replace(' ', f' {NS} ', 1) + '\n')
 d('tap.xml', '<ripple android:color="#33808A9A"><item android:id="@android:id/mask"><shape android:shape="rectangle"><solid android:color="#FF000000"/><corners android:radius="12dp"/></shape></item></ripple>')
-d('tap_round.xml', '<ripple android:color="#33808A9A"><item android:id="@android:id/mask"><shape android:shape="oval"><solid android:color="#FF000000"/></shape></item></ripple>')
+d('tap_round.xml', '<ripple android:color="#33808A9A"><item android:id="@android:id/mask"><shape android:shape="rectangle"><solid android:color="#FF000000"/><corners android:radius="100dp"/></shape></item></ripple>')
 d('w_loading.xml', '<shape android:shape="rectangle"><solid android:color="#80707478"/><corners android:radius="24dp"/></shape>')
 V = 'android:width="200dp" android:height="200dp" android:viewportWidth="200" android:viewportHeight="200"'
 d('w_dial.xml', f'<vector {V}><path android:pathData="M0,0h200v200h-200z" android:fillColor="#00000000"/></vector>')
 for c, col in (('l', '#FF1B2433'), ('d', '#FFFFFFFF')):
     line = lambda y, w: f'<vector {V}><path android:pathData="M100,106L100,{y}" android:strokeColor="{col}" android:strokeWidth="{w}" android:strokeLineCap="round"/><path android:pathData="M94,100a6,6 0 1,0 12,0a6,6 0 1,0 -12,0" android:fillColor="{col}"/></vector>'
     d(f'w_hour_{c}.xml', line(58, 10)); d(f'w_min_{c}.xml', line(36, 7))
-KINDS = dict(all=(4, 5, 250, 320, 'w_all', '시계, 날씨, 달력, 할일, 뮤직을 한 번에'), clock=(4, 2, 250, 84, 'w_solo', '시계와 날씨, 이번 주 예보'), month=(4, 4, 250, 220, 'w_solo', '한 달 달력. 날짜를 누르면 그날 할일'), todo=(4, 3, 200, 120, 'w_solo', '오늘과 앞으로의 할일. 눌러서 체크'), music=(4, 1, 220, 56, 'w_solo', '턴테이블. 재생, 이전, 다음, 소리 크기'), wheel=(2, 3, 120, 180, 'w_solo', '클릭휠 플레이어. 커버와 휠로 조작'))
+KINDS = dict(all=(4, 5, 250, 320, 'w_all', '시계, 날씨, 달력, 할일, 뮤직을 한 번에'), clock=(4, 2, 250, 84, 'w_solo', '시계와 날씨, 이번 주 예보'), month=(4, 4, 250, 220, 'w_solo', '한 달 달력. 날짜를 누르면 그날 할일'), todo=(4, 3, 200, 120, 'w_solo', '오늘과 앞으로의 할일. 눌러서 체크'), music=(4, 1, 220, 56, 'w_solo', '턴테이블. 재생, 이전, 다음, 소리 크기'), wheel=(2, 3, 120, 180, 'w_solo', '클릭휠 플레이어. 커버와 휠로 조작'), tape=(4, 2, 220, 110, 'w_solo', '카세트테이프 모양 플레이어. 재생, 이전, 다음, 소리 크기'))
 for k, (cx, cy, mw, mh, lay, desc) in KINDS.items():
     (RES / 'xml' / f'widget_{k}.xml').write_text(HEAD + f'''<appwidget-provider {NS}
     android:minWidth="{mw}dp" android:minHeight="{mh}dp" android:targetCellWidth="{cx}" android:targetCellHeight="{cy}"
-    android:minResizeWidth="{dict(all=220, wheel=120).get(k, 180)}dp" android:minResizeHeight="{dict(all=240, clock=56, month=160, todo=100, music=50, wheel=110)[k]}dp"
+    android:minResizeWidth="{dict(all=220, wheel=120, tape=120).get(k, 180)}dp" android:minResizeHeight="{dict(all=240, clock=56, month=160, todo=100, music=50, wheel=110, tape=50)[k]}dp"
     android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_loading"
     android:previewImage="@drawable/preview_{k}" android:description="@string/widget_{k}_desc"
     android:configure="kr.nago.calendar.ui.WidgetConfigActivity" android:widgetFeatures="reconfigurable|configuration_optional" android:widgetCategory="home_screen"/>
 ''')
-names = dict(all='나고 올인원', clock='나고 시계·날씨', month='나고 달력', todo='나고 할일', music='나고 턴테이블', wheel='나고 클릭휠')
+names = dict(all='나고 올인원', clock='나고 시계·날씨', month='나고 달력', todo='나고 할일', music='나고 턴테이블', wheel='나고 클릭휠', tape='나고 카세트')
 (RES / 'values' / 'strings.xml').write_text(HEAD + '<resources>\n  <string name="app">나고캘린더</string>\n  <string name="music_service">나고캘린더 뮤직 컨트롤</string>\n' + ''.join(f'  <string name="widget_{k}">{names[k]}</string>\n  <string name="widget_{k}_desc">{v[5]}</string>\n' for k, v in KINDS.items()) + '</resources>\n')

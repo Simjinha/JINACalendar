@@ -33,6 +33,9 @@ object Prefs {
     var lon by str("126.9780")
     var followGps by bool(false)
 
+    /** 앱 안 플레이어의 모양: tape|lp */
+    var player by str("tape")
+
     /** 임시 앨범 커버 번호. 다음/이전 곡을 누르면 넘어간다 */
     var cover by int(0)
 
@@ -67,6 +70,9 @@ object Prefs {
     fun widgetAnalog(id: Int) = sp.getBoolean("w$id.analog", false)
     fun setWidget(id: Int, style: String, mode: String, alpha: Int, analog: Boolean, accent: Int = -1) =
         sp.edit().putString("w$id.style", style).putString("w$id.mode", mode).putInt("w$id.${shade(style).first}", alpha).putInt("w$id.accent", accent).putBoolean("w$id.analog", analog).apply()
+    /** 플레이어 모양: 비어 있으면 그 위젯의 원래 모양 */
+    fun widgetDeck(id: Int) = sp.getString("w$id.deck", "")!!
+    fun setWidgetDeck(id: Int, v: String) = sp.edit().putString("w$id.deck", v).apply()
     /** 테마만 옮긴다. 시계 모양은 위젯마다 그대로. 돌려주는 것을 부르면 되돌린다 */
     fun copyWidget(from: Int, to: List<Int>): () -> Unit {
         val keys = to.filter { it != from }.flatMap { id -> (listOf("style", "mode", "accent") + shades.map { it.first }).map { "w$id.$it" } }; val old = sp.all.filterKeys { it in keys }
@@ -79,5 +85,5 @@ object Prefs {
     fun widgetMonth(id: Int) = sp.getString("w$id.month", "")!!
     fun widgetDay(id: Int) = sp.getString("w$id.day", "")!!
     fun setWidgetView(id: Int, month: String, day: String) = sp.edit().putString("w$id.month", month).putString("w$id.day", day).apply()
-    fun dropWidget(id: Int) = sp.edit().apply { listOf("style", "mode", "alpha", "glass", "tone", "snow", "accent", "analog", "month", "day").forEach { remove("w$id.$it") } }.apply()
+    fun dropWidget(id: Int) = sp.edit().apply { listOf("style", "mode", "alpha", "glass", "tone", "snow", "accent", "analog", "deck", "month", "day").forEach { remove("w$id.$it") } }.apply()
 }

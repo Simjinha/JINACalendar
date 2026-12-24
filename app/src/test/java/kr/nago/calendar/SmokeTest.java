@@ -85,7 +85,7 @@ public class SmokeTest {
 
     @Test public void widgets() throws Exception {
         AppWidgetManager m = AppWidgetManager.getInstance(app());
-        for (String n : new String[]{"All", "Clock", "Month", "Todo", "Music", "Wheel"}) {
+        for (String n : new String[]{"All", "Clock", "Month", "Todo", "Music", "Wheel", "Tape"}) {
             int id = shadowOf(m).createWidget(this.<AppWidgetProvider>cls("widget." + n + "Widget"), n.equals("All") ? R.layout.w_all : R.layout.w_solo);
             Thread.sleep(1200); idle();
             assertNotNull(n, shadowOf(m).getViewFor(id).findViewById(n.equals("Clock") ? R.id.s_clock : n.equals("Month") ? R.id.s_cal : n.equals("Todo") ? R.id.s_todo : R.id.s_music));

@@ -2,6 +2,7 @@ package kr.nago.calendar.ui
 
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.view.HapticFeedbackConstants
@@ -11,11 +12,14 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.animation.DecelerateInterpolator
 import kr.nago.calendar.data.Fmt
+import kr.nago.calendar.theme.Fonts
 import kr.nago.calendar.theme.Look
 import kr.nago.calendar.theme.MonthModel
 import kr.nago.calendar.theme.MonthPainter
+import kr.nago.calendar.theme.MusicNow
 import kr.nago.calendar.theme.Palette
 import kr.nago.calendar.theme.Pen
+import kr.nago.calendar.theme.Players
 import kr.nago.calendar.theme.Theme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -167,3 +171,33 @@ class ThemeThumb(private val k: Kit, private val th: Palette, private val on: Bo
     }
 }
 
+/** 앱 안의 플레이어 그림. 재생 중이면 카세트의 릴이나 LP가 돈다 */
+@SuppressLint("ViewConstructor")
+class PlayerView(private val k: Kit, private val now: MusicNow, private val tape: Boolean) : View(k.ctx) {
+    private var base: Bitmap? = null; private var disc: Bitmap? = null; private var win = RectF(); private var angle = 14f; private var last = 0L
+    private val turning = now.playing == true && android.animation.ValueAnimator.areAnimatorsEnabled()
+    private val q = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+        if (w <= 0 || h <= 0) return
+        val pen = k.pen; val big = resources.configuration.fontScale.coerceIn(1f, 1.25f); val f = h.toFloat()
+        base = pen.bitmap(w, h) { c ->
+            if (tape) win = Players.label(c, pen, RectF(0f, 0f, w.toFloat(), f), pen.dp(18f), now, f * .36f, pen.dp(17f) * big, pen.dp(12.5f) * big, lift = false)
+            else {
+                val r = RectF(0f, 0f, f, f); val rad = pen.dp(16f); c.save(); c.clipPath(android.graphics.Path().apply { addRoundRect(r, rad, rad, android.graphics.Path.Direction.CW) }); Players.art(c, pen, r, now); c.restore()
+                val x = f * 1.60f; val latin = now.title.all { it.code < 0x250 }
+                pen.text(c, now.title, x, f / 2 - pen.dp(10f) * big, pen.dp(18f) * big, if (latin) Fonts.TITLE else 700, k.p.ink, max = w - x); pen.text(c, now.sub, x, f / 2 + pen.dp(12f) * big, pen.dp(13f) * big, 400, k.p.soft, max = w - x)
+            }
+        }
+        if (!tape) disc = pen.bitmap(h, h) { c -> Players.disc(c, pen, f / 2, f / 2, f * .45f, now) }
+    }
+
+    override fun onDraw(c: Canvas) {
+        val b = base ?: return
+        if (turning) { val t = android.os.SystemClock.uptimeMillis(); if (last > 0) angle = (angle + (t - last).coerceAtMost(100) * .1f) % 360; last = t }
+        disc?.let { d -> c.save(); c.translate(height * .52f, 0f); c.rotate(angle, height / 2f, height / 2f); c.drawBitmap(d, 0f, 0f, q); c.restore() }
+        c.drawBitmap(b, 0f, 0f, q); if (tape) Players.reels(c, k.pen, win, now.at, angle)
+        // 화면에 보일 때만 그려지므로 가려지면 저절로 멈춘다
+        if (turning) postInvalidateOnAnimation()
+    }
+}

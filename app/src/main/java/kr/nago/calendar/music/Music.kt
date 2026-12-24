@@ -113,7 +113,8 @@ object Music {
         if (new != track) { track = new; tell() }
     }
 
-    private fun tell() { listeners.forEach { it() } }
+    /** 음악 화면과 위젯을 다시 그리게 한다 */
+    fun tell() { listeners.forEach { it() } }
     private fun MediaMetadata.text(k: String) = getString(k)?.trim()?.ifEmpty { null }
 
     private fun load(m: MediaMetadata?) {

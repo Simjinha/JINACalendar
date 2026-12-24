@@ -44,6 +44,7 @@ import java.time.YearMonth
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = App::class, qualifiers = "ko-rKR-w400dp-h860dp-420dpi")
 class ShotTest {
+    @get:org.junit.Rule val settle = Settle()
     private val out = File(System.getProperty("shots") ?: "build/shots").apply { mkdirs() }
     private val only = (System.getProperty("only") ?: "").split(",").filter { it.isNotBlank() }
     private fun want(n: String) = only.isEmpty() || only.any { n.startsWith(it) }
@@ -123,7 +124,7 @@ class ShotTest {
     /** 짧고 넓은 화면(접는 폰)에서 뮤직 위젯 설정 */
     @Test @Config(qualifiers = "ko-rKR-w475dp-h751dp-420dpi") fun configWide() {
         val app = RuntimeEnvironment.getApplication(); val m = AppWidgetManager.getInstance(app); Prefs.style = "planner"; Prefs.mode = "light"
-        for (i in listOf(4, 5)) {
+        for (i in listOf(4, 5, 6)) {
             val k = Widgets.ALL[i]; val n = "c-wide-$i"; if (!want(n)) continue
             val id = Shadows.shadowOf(m).createWidget(k.cls, k.layout); Shadows.shadowOf(m).addBoundWidget(id, android.appwidget.AppWidgetProviderInfo().apply { provider = android.content.ComponentName(app, k.cls) })
             Prefs.setWidget(id, "", "dark", 40, false); shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup().get())
@@ -142,7 +143,7 @@ class ShotTest {
         if (!want("b-")) return
         Shadows.shadowOf(RuntimeEnvironment.getApplication().packageManager).removeService(android.content.ComponentName("kr.nago.calendar", "kr.nago.calendar.music.MusicService")); Music.track = null
         for ((s, mode) in listOf(Style.PLANNER to "light", Style.NEU to "light", Style.SMOKE to "dark")) {
-            val a = open(s, mode); idle(); val v = a.musicCard(); a.setContentView(FrameLayout(a).apply { setBackgroundColor(a.kit.p.sheet); addView(v, FrameLayout.LayoutParams(-1, -2).apply { setMargins(40, 400, 40, 0) }) }); shot("b-${s.key}-card", a); a.finish()
+            Prefs.player = if (s == Style.NEU) "lp" else "tape"; val a = open(s, mode); idle(); val v = a.musicCard(); a.setContentView(FrameLayout(a).apply { setBackgroundColor(a.kit.p.sheet); addView(v, FrameLayout.LayoutParams(-1, -2).apply { setMargins(40, 400, 40, 0) }) }); shot("b-${s.key}-card", a); a.finish()
         }
         widgetShots("b-", 40) { it.music }
     }
@@ -181,6 +182,16 @@ class ShotTest {
             Music.track = t; if (t == null) Prefs.cover = i % 5
             if (n == "d") RuntimeEnvironment.getApplication().let { Shadows.shadowOf(it.packageManager).removeService(android.content.ComponentName(it, kr.nago.calendar.music.MusicService::class.java)) } // 기본 버전의 모습
             one(name, Widgets.ALL[x.first], 140 + i, SizeF(x.second.first, x.second.second), mode, 40, false)
+        }
+        Music.track = track
+    }
+    /** 플레이어 모양마다 여러 크기: d-모양-밝기-크기 */
+    @Test fun decks() {
+        val track = Music.track; Prefs.style = "planner"
+        RuntimeEnvironment.getApplication().let { Shadows.shadowOf(it.packageManager).removeService(android.content.ComponentName(it, kr.nago.calendar.music.MusicService::class.java)) }; Music.track = null
+        for (mode in listOf("light", "dark")) for (sk in kr.nago.calendar.widget.Skin.entries) for ((i, x) in listOf(340f to 180f, 340f to 92f, 340f to 64f, 170f to 170f, 170f to 200f, 170f to 300f, 340f to 300f, 340f to 400f, 250f to 120f, 495f to 90f).withIndex()) {
+            val n = "d-${sk.key}-$mode-$i"; if (!want(n)) continue; Prefs.cover = (i + sk.ordinal) % 5; Prefs.setWidgetDeck(300 + i, sk.key)
+            one(n, Widgets.ALL[4], 300 + i, SizeF(x.first, x.second), mode, 40, false)
         }
         Music.track = track
     }

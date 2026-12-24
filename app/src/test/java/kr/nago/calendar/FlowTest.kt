@@ -43,6 +43,7 @@ import kr.nago.calendar.weather.Weather
 import kr.nago.calendar.widget.Form
 import kr.nago.calendar.widget.MusicArt
 import kr.nago.calendar.widget.Scene
+import kr.nago.calendar.widget.Skin
 import kr.nago.calendar.widget.Spot
 import kr.nago.calendar.widget.TodoFactory
 import kr.nago.calendar.widget.WidgetActions
@@ -69,6 +70,7 @@ import java.time.LocalTime
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = App::class, qualifiers = "ko-rKR-w400dp-h860dp-420dpi")
 class FlowTest {
+    @get:org.junit.Rule val settle = Settle()
     private val app get() = RuntimeEnvironment.getApplication()
     private val today get() = LocalDate.now()
     private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(800))
@@ -175,14 +177,36 @@ class FlowTest {
     /** 뮤직 위젯은 줄일 수 있는 가장 작은 크기부터 누르는 칸이 위젯 안에 있고, 단추끼리 겹치지 않고, 누르기에 너무 작지 않다 */
     @Test fun musicSpots() {
         val pen = Pen(app, Theme.clear(Theme.get(Style.PLANNER, true), .4f)); val bad = ArrayList<String>()
-        for (wheel in listOf(false, true)) for (w in (if (wheel) 120 else 180)..840 step 12) for (h in (if (wheel) 110 else 50)..640 step 10) {
-            val form = MusicArt.form(wheel, w.toFloat(), h.toFloat()); val m = MusicArt(pen, w.toFloat(), h.toFloat(), form, 24f); val at = "$form ${w}x$h"
+        for (skin in Skin.entries) for (w in 120..840 step 12) for (h in 50..640 step 10) {
+            if (skin == Skin.LP && w < 180 && h < 76) continue // 놓을 수 없는 크기
+            val form = MusicArt.form(skin, w.toFloat(), h.toFloat()); val m = MusicArt(pen, skin, w.toFloat(), h.toFloat(), form, 24f); val at = "$skin-$form ${w}x$h"
             for ((s, r) in m.spots) if (r.left < -.5f || r.top < -.5f || r.right > w + .5f || r.bottom > h + .5f || r.width() <= 0 || r.height() <= 0) bad += "$at $s 밖 $r"
             val keys = listOf(Spot.PREV, Spot.PLAY, Spot.NEXT, Spot.LIST, Spot.UP, Spot.DOWN).mapNotNull { s -> m.spots[s]?.let { s to it } }
             for (i in keys.indices) for (j in 0 until i) if (RectF(keys[i].second).apply { inset(1f, 1f) }.intersect(keys[j].second)) bad += "$at ${keys[i].first} ${keys[j].first} 겹침"
             for (s in listOf(Spot.PREV, Spot.PLAY, Spot.NEXT)) { val r = m.spots[s]; if (r == null || minOf(r.width(), r.height()) < 24f) bad += "$at $s 작음 ${r?.width()}" }
         }
         assertTrue("${bad.size}개 " + bad.groupBy { it.substringBefore(' ') }.values.joinToString(" ; ") { g -> "${g.size}: " + (g.take(3) + g.takeLast(3)).joinToString() }, bad.isEmpty())
+    }
+
+    /** 플레이어 모양을 바꾸면 저장되고 위젯에 바로 나타난다. 올인원에서는 턴테이블과 카세트만 */
+    @Test fun playerShape() {
+        for ((i, k) in Widgets.ALL.withIndex()) {
+            val id = place(i); val c = Robolectric.buildActivity(WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup().get(); idle()
+            assertEquals(k.title, k.music, c.says("플레이어 모양")); if (k.music) {
+                assertEquals(!k.clock, c.views().any { it.contentDescription == "클릭휠" || it is TextView && it.text == "클릭휠" })
+                c.press("카세트"); assertEquals("tape", Prefs.widgetDeck(id)); val tape = Scene(app, k, id, SizeF(340f, 180f)); if (!k.clock) assertEquals(Form.DECK, tape.deck.form)
+                c.press("턴테이블"); assertEquals("lp", Prefs.widgetDeck(id)); if (!k.clock) assertEquals(Form.STACK, Scene(app, k, id, SizeF(340f, 180f)).deck.form)
+            }
+            Prefs.dropWidget(id); assertEquals("", Prefs.widgetDeck(id)); c.finish()
+        }
+    }
+
+    /** 앱 안 플레이어: 카세트와 LP, 곡 정보를 못 읽을 때 다음 곡을 누르면 임시 커버가 넘어간다 */
+    @Test fun playerCard() {
+        for (s in listOf("tape", "lp")) {
+            Prefs.player = s; Prefs.cover = 4; val a = Robolectric.buildActivity(MainActivity::class.java, Intent().putExtra("tab", "TODAY")).setup().get(); idle()
+            assertTrue(s, a.views().any { it is kr.nago.calendar.ui.PlayerView && it.width > 0 && it.height > 0 }); a.press("다음 곡"); assertEquals(0, Prefs.cover); a.press("이전 곡"); assertEquals(4, Prefs.cover); a.finish()
+        }
     }
 
     /** 배경화면 밝기 판단과 글자 대비 */
@@ -280,9 +304,9 @@ class FlowTest {
         val am = shadowOf(app.getSystemService(AudioManager::class.java)); var told = 0; val f = { told++; Unit }; Music.listen(f)
         am.setIsMusicActive(true); am.setActivePlaybackConfigurationsFor(listOf(android.media.AudioAttributes.Builder().build()), true); idle(); assertTrue(told > 0); Music.unlisten(f)
         val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle()
-        assertTrue(a.says("Now Playing")); assertFalse(a.views().any { it.contentDescription == "알림 접근 켜기" })
+        assertFalse(a.views().any { it.contentDescription == "알림 접근 켜기" })
         a.press("일시정지"); assertEquals(2, am.dispatchedMediaKeyEvents.size)
-        a.press("음악 앱 열기"); assertEquals(Intent.CATEGORY_APP_MUSIC, shadowOf(a).nextStartedActivity.selector!!.categories.single())
+        a.press("Now Playing. 음악 앱 열기"); assertEquals(Intent.CATEGORY_APP_MUSIC, shadowOf(a).nextStartedActivity.selector!!.categories.single())
         a.press("설정"); assertTrue(a.says("이 버전은 곡 제목과"))
         val c0 = Prefs.cover; act("music", 9, "NEXT"); assertEquals(4, am.dispatchedMediaKeyEvents.size); assertNotEquals(c0, Prefs.cover); act("music", 9, "PREV"); assertEquals(c0, Prefs.cover); act("music", 9, "없는 명령")
         // 소리 크기: 위젯에서 한 칸씩
