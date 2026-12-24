@@ -64,7 +64,7 @@ public class SmokeTest {
         press(a, "빨래 완료하기"); assertTrue(file().contains("\"once\":true"));
         press(a, "회의 열기", true); press(a, "매년"); press(a, "함께"); press(a, "저장"); assertTrue(file(), file().contains("yearly") && file().contains("shared"));
         for (String t : new String[]{"달력", "통계", "설정"}) press(a, t);
-        for (String t : new String[]{"소프트 뉴모피즘", "컬러 대시보드", "프로스트 클라우드", "스모크 글래스", "비전 글래스", "플래너 글래스"}) {
+        for (String t : new String[]{"화이트", "소프트 뉴모피즘", "컬러 대시보드", "프로스트 클라우드", "스모크 글래스", "비전 글래스", "플래너 글래스"}) {
             Activity b = open("ui.MainActivity", new Intent().putExtra("tab", "SET")); View v = find(b, t + " 테마", true); assertNotNull(t, v); v.performClick(); idle(); b.finish();
             for (String tab : new String[]{"TODAY", "CAL", "STATS"}) open("ui.MainActivity", new Intent().putExtra("tab", tab)).finish();
         }

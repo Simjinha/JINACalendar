@@ -196,7 +196,7 @@ class FlowTest {
             for ((n, c) in listOf("돈" to p.money, "개인" to p.me, "일" to p.work)) { need("$s $dark $n 진한 띠", c.onSolid, c.solid, 4.5); need("$s $dark $n 옅은 띠", c.text, Theme.over(c.tint, back), 4.5) }
             for ((n, c) in listOf("일요일" to p.sun, "토요일" to p.sat, "글자" to p.ink, "작은 글자" to p.soft)) need("$s $dark $n", c, back, 4.5)
             // 테마를 입힌 위젯. 뮤직 위젯은 몸체에 강조색이 한 겹 더 돈다
-            for (g in listOf(.2f, .5f, .7f, .8f, 1f)) { val q = Theme.tint(p, g); for (w in if (dark) listOf(0xFF000000.toInt(), 0xFF3A342F.toInt(), 0xFF5A5F66.toInt()) else listOf(-1, 0xFFDDE6EE.toInt(), 0xFFC9C2B4.toInt())) {
+            if (s != Style.WHITE) for (g in listOf(.2f, .5f, .7f, .8f, 1f)) { val q = Theme.tint(p, g); for (w in if (dark) listOf(0xFF000000.toInt(), 0xFF3A342F.toInt(), 0xFF5A5F66.toInt()) else listOf(-1, 0xFFDDE6EE.toInt(), 0xFFC9C2B4.toInt())) {
                 val at = Theme.over(q.panel, w); val body = Theme.over(Theme.alpha(q.wash, g), at)
                 for ((n, c) in listOf("글자" to q.ink, "작은 글자" to q.soft)) { need("$s $dark $a 테마 위젯 $g $n", c, at, 4.5); need("$s $dark $a 뮤직 몸체 $g $n", c, body, 4.5) }
                 for ((n, c) in listOf("돈" to q.money, "개인" to q.me, "일" to q.work)) need("$s $dark 테마 위젯 $g $n 띠", c.text, Theme.over(c.tint, at), 4.5)
@@ -204,7 +204,37 @@ class FlowTest {
             // 위젯: 어두운 배경에는 밝은 글자, 밝은 배경에는 어두운 글자
             for (g in listOf(.2f, .4f, 1f)) { val q = Theme.clear(p, g); for (w in if (dark) listOf(0xFF000000.toInt(), 0xFF3A342F.toInt(), 0xFF5A5F66.toInt()) else listOf(-1, 0xFFDDE6EE.toInt(), 0xFFC9C2B4.toInt())) for ((n, c) in listOf("글자" to q.ink, "작은 글자" to q.soft)) need("$s $dark 위젯 $g $n", c, Theme.over(q.panel, w), 4.5) }
         }
+        // 화이트: 어떤 배경화면에서도 100%면 하얗고, 비치게 해도 글자가 읽힌다
+        for (a in -1..5) for (g in 0..20) for (w in listOf(0xFF000000.toInt(), 0xFF24201E.toInt(), 0xFF3A342F.toInt(), 0xFFC9C2B4.toInt(), 0xFFDDE6EE.toInt(), -1)) {
+            val q = Theme.snow(g / 20f, a, w); val at = Theme.over(q.panel, w); if (g == 20) assertEquals(-1, at)
+            for ((n, c) in listOf("글자" to q.ink, "작은 글자" to q.soft)) need("화이트 $a ${g * 5}% $n", c, at, 4.5)
+        }
         assertTrue("${bad.size}개 " + bad.joinToString(" ; "), bad.isEmpty())
+    }
+
+    /** 배경화면이 바뀌면 자동으로 고른 위젯의 밝기도 따라간다 */
+    @Test fun wallpaper() {
+        val dark = listOf(0xFF24201E.toInt(), 0xFF4A413C.toInt()); val light = listOf(0xFFF2EEE6.toInt(), 0xFFD5E2EC.toInt()); Prefs.mode = "light"
+        try {
+            for ((w, d) in listOf(dark to true, light to false)) {
+                Wall.sample = w
+                assertEquals(d, Theme.widget(app, "", "", 40, -1).dark); assertEquals(d, Theme.widget(app, "frost", "", 80, -1).dark); assertFalse(Theme.widget(app, "app", "", 80, -1).dark)
+                assertEquals("많이 비치면 읽히는 쪽으로", d, Theme.widget(app, "app", "", 20, -1).dark); assertEquals(d, Theme.widget(app, "white", "", 20, -1).dark); assertFalse(Theme.widget(app, "white", "", 100, -1).dark)
+                assertFalse(Theme.widget(app, "", "light", 40, -1).dark); assertTrue(Theme.widget(app, "frost", "dark", 80, -1).dark)
+            }
+        } finally { Wall.sample = null }
+    }
+
+    /** 화이트는 다크 모드에서도 하얗고 기본이 100%다 */
+    @Test fun white() {
+        val id = place(2); Prefs.mode = "dark"
+        val c = Robolectric.buildActivity(WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup().get(); idle()
+        c.press("화이트 위젯 테마"); assertEquals("white", Prefs.widgetStyle(id)); assertEquals(100, Prefs.widgetAlpha(id)); assertFalse(c.says("밝기"))
+        Theme.widget(app, id).let { assertFalse(it.dark); assertEquals(-1, it.panel) }
+        c.press("컬러 대시보드 위젯 테마"); assertEquals(80, Prefs.widgetAlpha(id)); assertTrue(c.says("밝기"))
+        val m = Robolectric.buildActivity(MainActivity::class.java, Intent().putExtra("tab", "SET")).setup().get(); idle(); m.press("화이트 테마")
+        assertEquals("white", Prefs.style); assertFalse(Theme.app(app).dark); Prefs.setWidget(id, "app", "", 100, false); assertEquals(-1, Theme.widget(app, id).panel)
+        Prefs.style = "planner"; assertEquals(80, Prefs.widgetAlpha(id)); assertTrue(Theme.widget(app, id).dark)
     }
 
     /** 고른 값이 그 위젯 번호로 바로 저장되고, 완료를 누르지 않고 뒤로 나가도 남아야 한다 */

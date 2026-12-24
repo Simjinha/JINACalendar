@@ -113,9 +113,9 @@ class ShotTest {
             if (name == "quick") { Shadows.shadowOf(Looper.getMainLooper()).idle(); find<android.widget.EditText>(a.window.decorView)!!.setText("내일 병원 10시") }
             shot(n, a); a.finish()
         }
-        for (s in listOf(Style.PLANNER, Style.KPI)) {
+        for (s in listOf(Style.PLANNER, Style.KPI, Style.WHITE)) {
             val n = "c-${s.key}"; if (!want(n)) continue
-            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", 80, false)
+            Prefs.style = s.key; Prefs.mode = "light"; Prefs.setWidget(5, s.key, "", if (s == Style.WHITE) 100 else 80, false)
             shot(n, Robolectric.buildActivity(kr.nago.calendar.ui.WidgetConfigActivity::class.java, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 5)).setup().get())
             shot("p-${s.key}", Robolectric.buildActivity(kr.nago.calendar.ui.PopupActivity::class.java, Intent().putExtra("list", true)).setup().get())
         }
@@ -158,10 +158,11 @@ class ShotTest {
         for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) {
             val n = "t-${s.key}-$mode-$i"; if (!want(n)) continue
             Prefs.cover = (i + s.ordinal) % 5
-            one(n, k, 200 + i, if (i == 4) SizeF(340f, 150f) else SizeF(k.w.toFloat(), k.h.toFloat()), mode, 80, false, s.key)
+            one(n, k, 200 + i, if (i == 4) SizeF(340f, 150f) else SizeF(k.w.toFloat(), k.h.toFloat()), mode, if (s == Style.WHITE) 100 else 80, false, s.key)
         }
-        for ((j, g) in listOf(0, 20, 50, 70, 100).withIndex()) for (s in listOf(Style.KPI, Style.VISION)) { val n = "t-glass-${s.key}-$j"; if (want(n)) one(n, Widgets.ALL[2], 220 + j, SizeF(340f, 380f), "dark", g, false, s.key) }
-        Music.track = track
+        kr.nago.calendar.theme.Wall.sample = listOf(0xFF24201E.toInt(), 0xFF4A413C.toInt(), 0xFF8A7A6C.toInt())
+        for ((j, g) in listOf(0, 20, 50, 70, 100).withIndex()) for (s in listOf(Style.WHITE, Style.KPI, Style.VISION)) { val n = "t-glass-${s.key}-$j"; if (want(n)) one(n, Widgets.ALL[2], 220 + j, SizeF(340f, 380f), "", g, false, s.key) }
+        kr.nago.calendar.theme.Wall.sample = null; Music.track = track
     }
     private fun widgetShots(pre: String, glass: Int, pick: (Widgets.Kind) -> Boolean) {
         for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) for (analog in listOf(false, true)) {
@@ -205,6 +206,6 @@ class ShotTest {
             // TextClock은 창에 붙어야 시각을 쓴다
             val host = Robolectric.buildActivity(Activity::class.java).setup().get(); host.setContentView(FrameLayout(host).apply { addView(v, FrameLayout.LayoutParams(w, h)) })
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); if (!n.startsWith("pv-")) wall(Canvas(b), w.toFloat(), h.toFloat(), mode == "dark"); v.draw(Canvas(b)); save(n, b)
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); if (!n.startsWith("pv-")) wall(Canvas(b), w.toFloat(), h.toFloat(), mode == "dark" || kr.nago.calendar.theme.Wall.sample != null); v.draw(Canvas(b)); save(n, b)
     }
 }

@@ -7,6 +7,7 @@ import kr.nago.calendar.data.Cat
 import kr.nago.calendar.data.Prefs
 
 enum class Style(val key: String, val label: String, val desc: String) {
+    WHITE("white", "화이트", "무늬 없는 하얀 바탕"),
     PLANNER("planner", "플래너 글래스", "맑은 하늘빛 유리와 연보라빛 파랑"),
     NEU("neu", "소프트 뉴모피즘", "빛과 그림자로 빚은 화면"),
     KPI("kpi", "컬러 대시보드", "하얀 바탕에 분홍과 살구"),
@@ -48,6 +49,8 @@ data class Palette(
 ) {
     fun cat(c: Cat) = when (c) { Cat.MONEY -> money; Cat.ME -> me; Cat.WORK -> work }
     val soft3d get() = kind == Kind.SOFT
+    /** 색을 물들이지 않는 하얀 테마 */
+    val plain get() = style == Style.WHITE
     /** 바탕까지 입체로 띄울지. 비치는 바탕에 뉴모피즘 그림자를 깔면 탁해진다 */
     val raised get() = soft3d && glass > .96f
 
@@ -104,6 +107,13 @@ object Theme {
         val sun = if (dark) SUN_D else SUN_L; val sat = if (dark) SAT_D else SAT_L
         val money = if (dark) MONEY_D else MONEY_L; val me = if (dark) ME_D else ME_L; val work = if (dark) WORK_D else WORK_L
         return when (style) {
+            // 화면과 위젯에서는 늘 라이트만 쓴다(look, snow). 다크는 색 없는 투명 유리가 어두운 배경화면 위에 놓일 때의 글자색
+            Style.WHITE -> pri("#C6CCD6", "#E3E7EC").let { p -> Palette(
+                style, dark, Kind.GLASS,
+                intArrayOf(k("#FFFFFF", "#2A2C30"), k("#FFFFFF", "#26282B"), k("#FFFFFF", "#222427")), emptyList(),
+                k("#1B1E24", "#FFFFFF"), k("#5A606B", "#D5D8DD"), k("#141B1E24", "#26FFFFFF"),
+                k("#FFFFFFFF", "#FF303236"), k("#FFF4F5F7", "#24FFFFFF"), k("#FFFFFFFF", "#FF34363B"), k("#1A1B1E24", "#33FFFFFF"),
+                0, k("#2E303844", "#66000000"), p, on(p), sun = sun, sat = sat, money = money, me = me, work = work, radius = 24f) }
             Style.PLANNER -> pri("#B8C0F5", "#C7CEF9").let { p -> Palette(
                 style, dark, Kind.GLASS,
                 intArrayOf(k("#C3D2DB", "#4A505D"), k("#B4C4CF", "#3A3F49"), k("#A6B9C6", "#2B2C31")),
@@ -167,7 +177,10 @@ object Theme {
 
     private fun dark(mode: String, ctx: Context) = when (mode) { "dark" -> true; "light" -> false; else -> isNight(ctx) }
 
-    fun app(ctx: Context) = get(Style.of(Prefs.style), dark(Prefs.mode, ctx), Prefs.accent)
+    /** 화면에 쓰는 테마. 화이트는 다크에서도 하얗다 */
+    fun look(style: Style, dark: Boolean, accent: Int = -1) = get(style, dark && style != Style.WHITE, accent)
+
+    fun app(ctx: Context) = look(Style.of(Prefs.style), dark(Prefs.mode, ctx), Prefs.accent)
 
     /** 놓인 위젯의 테마 */
     fun widget(ctx: Context, id: Int) = widget(ctx, Prefs.widgetStyle(id), Prefs.widgetMode(id), Prefs.widgetAlpha(id), Prefs.widgetAccent(id))
@@ -177,6 +190,7 @@ object Theme {
         val same = style.isEmpty() || style == "app"; val s = Style.of(if (same) Prefs.style else style); val a = glass / 100f
         val ac = if (accent < 0 && same) Prefs.accent else accent; val app = dark(Prefs.mode, ctx)
         if (style.isEmpty()) return clear(get(s, if (mode.isEmpty()) Wall.dark(ctx) ?: app else mode == "dark", ac), a)
+        if (s == Style.WHITE) return snow(a, ac, Wall.mean(ctx))
         val wall = Wall.dark(ctx)
         if (mode.isNotEmpty() || style != "app") return tint(get(s, if (mode.isEmpty()) wall ?: app else mode == "dark", ac), a)
         val p = tint(get(s, app, ac), a); if (wall == null) return p
@@ -192,6 +206,13 @@ object Theme {
         // 어두운 바탕에서는 옅은 띠의 색이 묻혀 유리 위젯처럼 진한 띠를 쓴다
         if (a >= .7f) return if (p.dark) see.copy(clear = true, money = q.money, me = q.me, work = q.work) else see
         return q.copy(tinted = true, base = see.base, glows = see.glows, panel = see.panel)
+    }
+
+    /** 하얀 위젯. 배경화면이 어두워도 하얗고, 많이 비치게 골라 검은 글자가 묻힐 때만 흰 글자로 바꾼다. [back]은 배경화면의 평균색 */
+    fun snow(a: Float, accent: Int, back: Int?): Palette {
+        val p = tint(get(Style.WHITE, false, accent), a).let { if (a < .96f) it.copy(soft = mix(it.soft, it.ink, .6f)) else it }
+        if (back == null || contrast(p.soft, over(p.panel, back)) >= 4.5) return p
+        return clear(get(Style.WHITE, true, accent), a).copy(tinted = true, base = p.base, glass = a * .5f, panel = alpha(p.panel, .5f))
     }
 
     private fun gray(c: Int): Int { val y = (.299 * Color.red(c) + .587 * Color.green(c) + .114 * Color.blue(c)).toInt(); return Color.argb(c ushr 24, y, y, y) }

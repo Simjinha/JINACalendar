@@ -157,7 +157,7 @@ class MusicArt(private val pen: Pen, private val w: Float, private val h: Float,
     private fun body(c: Canvas) {
         val m = if (p.raised) 5f else .5f; val r = RectF(dp(m), dp(m), dp(w - m), dp(h - m)); val rad = dp(when (form) { Form.TURN -> h / 2; Form.STACK -> minOf(deckH / 2, 44f); else -> corner })
         pen.body(c, r, rad); val a = (p.panel ushr 24) / 255f; val rr = minOf(rad, r.height() / 2); val q = pen.fill(-1)
-        if (p.tinted) { // 테마를 입히면 몸체도 그 빛깔의 금속
+        if (p.tinted && !p.plain) { // 테마를 입히면 몸체도 그 빛깔의 금속
             q.shader = LinearGradient(r.left, r.top, r.right, r.bottom, Theme.alpha(p.wash, a), Theme.alpha(p.wash, a * .6f), Shader.TileMode.CLAMP); c.drawRoundRect(r, rr, rr, q)
         }
         q.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(Theme.alpha(-1, .05f + .10f * a), Theme.alpha(-1, .01f), Theme.alpha(Color.BLACK, .03f + .07f * a)), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
@@ -208,7 +208,7 @@ class MusicArt(private val pen: Pen, private val w: Float, private val h: Float,
     }
 
     /** 테마를 입혔을 때 단추와 휠에 도는 강조색 */
-    private fun skin(color: Int, t: Float) = if (p.tinted) Theme.mix(color, p.pri, t) else color
+    private fun skin(color: Int, t: Float) = if (p.tinted && !p.plain) Theme.mix(color, p.pri, t) else color
 
     /** 살짝 볼록한 둥근 단추 */
     private fun key(c: Canvas, b: RectF, icon: Int, main: Boolean) {

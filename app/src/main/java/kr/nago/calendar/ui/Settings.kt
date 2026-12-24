@@ -32,7 +32,7 @@ fun Kit.styleStrip(now: String, dark: Boolean, accent: Int, pick: (Style) -> Uni
     addView(row { Style.entries.forEachIndexed { i, s ->
         add(column {
             gravity = Gravity.CENTER_HORIZONTAL
-            add(ThemeThumb(this@styleStrip, Theme.get(s, dark, accent), s.key == now), dp(104), dp(168))
+            add(ThemeThumb(this@styleStrip, Theme.look(s, dark, accent), s.key == now), dp(104), dp(168))
             add(text(s.label, 13f, if (s.key == now) 700 else 400, lines = 1).apply { gravity = Gravity.CENTER }, dp(110), WRAP, t = dp(8))
             hit("${s.label} 테마") { pick(s) }
         }, WRAP, WRAP, l = if (i == 0) 0 else dp(10))
@@ -72,7 +72,7 @@ fun Kit.accentRow(now: Int = Prefs.accent, base: Int = Theme.get(Style.of(Prefs.
 
 private fun MainActivity.themeBlock(): View = kit.column {
     add(kit.styleStrip(Prefs.style, kit.p.dark, -1) { Prefs.style = it.key; themeChanged() })
-    add(kit.seg(listOf("auto" to "자동", "light" to "라이트", "dark" to "다크"), Prefs.mode) { Prefs.mode = it; themeChanged() }, t = kit.dp(18))
+    if (!kit.p.plain) add(kit.seg(listOf("auto" to "자동", "light" to "라이트", "dark" to "다크"), Prefs.mode) { Prefs.mode = it; themeChanged() }, t = kit.dp(18))
     add(kit.head("강조색"), t = kit.dp(18)); add(kit.accentRow { Prefs.accent = it; themeChanged() }, t = kit.dp(4))
 }
 

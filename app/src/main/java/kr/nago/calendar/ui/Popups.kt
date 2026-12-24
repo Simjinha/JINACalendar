@@ -82,8 +82,10 @@ class WidgetConfigActivity : Base() {
         val label = kit.head(words(glass)); add(label, t = kit.dp(16))
         add(Slider(kit, glass / 100f) { v, end -> val n = Math.round(v * 20) * 5; label.text = words(n); if (n != Prefs.widgetAlpha(wid) || end) put(glass = n, last = end); if (end) again() }.apply { contentDescription = "유리 진하기" }, FILL, kit.dp(40), t = kit.dp(4))
         add(kit.text("왼쪽으로 갈수록 배경화면이 더 비쳐요.", 13f, 400, p.soft), l = kit.dp(4))
-        add(kit.head(if (style.isEmpty()) "글자색" else "밝기"), t = kit.dp(20))
-        add(kit.seg(if (style.isEmpty()) listOf("" to "배경에 맞춤", "light" to "어두운 글자", "dark" to "밝은 글자") else listOf("" to if (style == "app") "앱과 같게" else "배경에 맞춤", "light" to "라이트", "dark" to "다크"), Prefs.widgetMode(wid)) { put(mode = it); again() }, t = kit.dp(10))
+        if (!Prefs.widgetWhite(style)) { // 화이트는 늘 하얗다
+            add(kit.head(if (style.isEmpty()) "글자색" else "밝기"), t = kit.dp(20))
+            add(kit.seg(if (style.isEmpty()) listOf("" to "배경에 맞춤", "light" to "어두운 글자", "dark" to "밝은 글자") else listOf("" to if (style == "app") "앱과 같게" else "배경에 맞춤", "light" to "라이트", "dark" to "다크"), Prefs.widgetMode(wid)) { put(mode = it); again() }, t = kit.dp(10))
+        }
         if (clock) {
             add(kit.head("시계"), t = kit.dp(20))
             add(kit.seg(listOf(false to "숫자 시계", true to "바늘 시계"), Prefs.widgetAnalog(wid)) { put(analog = it) }, t = kit.dp(10))
