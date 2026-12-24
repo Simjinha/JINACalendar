@@ -157,10 +157,11 @@ class ShotTest {
     /** 뮤직 위젯의 여러 크기: 이름은 m-기본/곡정보-밝기-모양 */
     @Test fun musicSizes() {
         val track = Music.track; Prefs.style = "planner"
-        for (mode in listOf("dark", "light")) for ((n, t) in listOf("a" to null, "b" to track, "c" to track?.copy(playing = false))) for ((i, x) in listOf(5 to (170f to 300f), 5 to (170f to 200f), 5 to (340f to 200f), 5 to (340f to 400f), 5 to (110f to 200f), 4 to (340f to 84f), 4 to (495f to 90f), 4 to (340f to 180f), 4 to (260f to 100f), 4 to (340f to 60f), 4 to (240f to 180f), 4 to (400f to 150f), 5 to (340f to 92f), 4 to (180f to 90f), 5 to (120f to 110f), 5 to (165f to 165f)).withIndex()) {
+        for ((n, t) in listOf("a" to null, "b" to track, "c" to track?.copy(playing = false), "d" to null)) for (mode in listOf("dark", "light")) for ((i, x) in listOf(5 to (170f to 300f), 5 to (170f to 200f), 5 to (340f to 200f), 5 to (340f to 400f), 5 to (110f to 200f), 4 to (340f to 84f), 4 to (495f to 90f), 4 to (340f to 180f), 4 to (260f to 100f), 4 to (340f to 60f), 4 to (240f to 180f), 4 to (400f to 150f), 5 to (340f to 92f), 4 to (180f to 90f), 5 to (120f to 110f), 5 to (165f to 165f)).withIndex()) {
             val name = "m-$n-$mode-$i"; if (!want(name)) continue
             RuntimeEnvironment.getApplication().getSystemService(android.media.AudioManager::class.java).setStreamVolume(android.media.AudioManager.STREAM_MUSIC, i * 3 % 14 + 2, 0)
             Music.track = t; if (t == null) Prefs.cover = i % 5
+            if (n == "d") RuntimeEnvironment.getApplication().let { Shadows.shadowOf(it.packageManager).removeService(android.content.ComponentName(it, kr.nago.calendar.music.MusicService::class.java)) } // 기본 버전의 모습
             one(name, Widgets.ALL[x.first], 140 + i, SizeF(x.second.first, x.second.second), mode, 40, false)
         }
         Music.track = track
