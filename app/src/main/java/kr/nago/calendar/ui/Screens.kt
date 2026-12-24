@@ -185,9 +185,9 @@ fun MainActivity.musicCard(): View = kit.card {
             else kit.pen.icon(c, R.drawable.ic_music, r.centerX(), r.centerY(), kit.pen.dp(26f), p.soft)
         }, kit.dp(64), kit.dp(64), r = kit.dp(15))
         add(kit.column {
-            add(kit.text(t?.title ?: if (ok) "재생 중인 음악이 없어요" else "뮤직 컨트롤", 16.5f, 700, p.ink, 1))
-            add(kit.text(t?.artist ?: if (ok) "음악 앱에서 재생하면 여기에 나타나요" else "곡 이름을 보려면 알림 접근을 켜 주세요", 13.5f, 400, p.soft, 2), t = kit.dp(4))
-        }.also { v -> if (t != null) kit.tap(v, "${t.app} 열기") { Music.openIntent()?.let { runCatching { startActivity(it) } } } }, 0, WRAP, 1f)
+            add(kit.text(t?.title ?: if (ok) "재생 중인 음악이 없어요" else if (!Music.readable && Music.audible()) "음악 재생 중" else "뮤직 컨트롤", 16.5f, 700, p.ink, 1))
+            add(kit.text(t?.artist ?: if (ok) "음악 앱에서 재생하면 여기에 나타나요" else if (Music.readable) "곡 이름을 보려면 알림 접근을 켜 주세요" else "눌러서 음악 앱 열기", 13.5f, 400, p.soft, 2), t = kit.dp(4))
+        }.also { v -> if (t != null) kit.tap(v, "${t.app} 열기") { Music.openIntent()?.let { runCatching { startActivity(it) } } } else if (!Music.readable) kit.tap(v, "음악 앱 열기") { runCatching { startActivity(Music.appIntent()) }.onFailure { toast("음악 앱을 찾지 못했어요.") } } }, 0, WRAP, 1f)
     })
     if (t != null && t.duration > 0) {
         fun f(ms: Long) = "%d:%02d".format(ms / 60000, ms / 1000 % 60)
@@ -201,10 +201,10 @@ fun MainActivity.musicCard(): View = kit.card {
     add(kit.row {
         gravity = Gravity.CENTER
         add(kit.iconBtn(R.drawable.ic_prev, "이전 곡", 46) { Music.send(Music.Cmd.PREV) }, kit.dp(46), kit.dp(46))
-        add(kit.iconBtn(if (t?.playing ?: Music.audible()) R.drawable.ic_pause else R.drawable.ic_play, if (t?.playing == true) "일시정지" else "재생", 60, true) { Music.send(Music.Cmd.TOGGLE); ui.postDelayed({ refreshMusic() }, 500) }, kit.dp(60), kit.dp(60), l = kit.dp(26), r = kit.dp(26))
+        add(kit.iconBtn(if (t?.playing ?: Music.audible()) R.drawable.ic_pause else R.drawable.ic_play, if (t?.playing ?: Music.audible()) "일시정지" else "재생", 60, true) { Music.send(Music.Cmd.TOGGLE); ui.postDelayed({ refreshMusic() }, 500) }, kit.dp(60), kit.dp(60), l = kit.dp(26), r = kit.dp(26))
         add(kit.iconBtn(R.drawable.ic_next, "다음 곡", 46) { Music.send(Music.Cmd.NEXT) }, kit.dp(46), kit.dp(46))
     }, t = kit.dp(if (t != null && t.duration > 0) 6 else 16))
-    if (!ok) add(kit.button("알림 접근 켜기", false, null, 44) { musicGuide() }, t = kit.dp(16))
+    if (!ok && Music.readable) add(kit.button("알림 접근 켜기", false, null, 44) { musicGuide() }, t = kit.dp(16))
 }.also { musicView = it }
 
 fun MainActivity.musicGuide() { sheet { sh ->

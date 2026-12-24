@@ -24,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * 폰에서 재생 중인 음악을 읽고 조작한다.
- * 알림 접근 권한이 있으면 미디어 세션으로 곡 정보·앨범 그림·탐색까지, 없으면 이어폰 버튼과 같은 미디어 키로 재생/다음/이전만.
+ * full 버전에서 알림 접근 권한이 있으면 미디어 세션으로 곡 정보·앨범 그림·탐색까지, 없으면 이어폰 버튼과 같은 미디어 키로 재생/다음/이전만.
  */
 object Music {
     data class Track(val title: String, val artist: String, val art: Bitmap?, val app: String, val pkg: String, val playing: Boolean, val duration: Long)
@@ -42,14 +42,18 @@ object Music {
 
     @Volatile var track: Track? = null
 
-    fun init(ctx: Context) { app = ctx.applicationContext }
+    fun init(ctx: Context) { app = ctx.applicationContext; hearing = false }
     fun listen(f: () -> Unit) { listeners += f }
     fun unlisten(f: () -> Unit) { listeners -= f }
 
-    private val component get() = ComponentName(app, MusicService::class.java)
+    // 기본 버전에는 이 서비스가 없으므로 이름으로만 가리킨다
+    private val component get() = ComponentName(app.packageName, "kr.nago.calendar.music.MusicService")
+
+    /** 곡 정보를 읽는 기능이 든 버전(full)인지 */
+    val readable: Boolean get() = runCatching { app.packageManager.getServiceInfo(component, 0) }.isSuccess
     private val msm get() = app.getSystemService(MediaSessionManager::class.java)
 
-    fun allowed(): Boolean = if (Build.VERSION.SDK_INT >= 27) app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(component)
+    fun allowed(): Boolean = readable && if (Build.VERSION.SDK_INT >= 27) app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(component)
         else Settings.Secure.getString(app.contentResolver, "enabled_notification_listeners").orEmpty()
         .split(':').any { ComponentName.unflattenFromString(it)?.packageName == app.packageName }
 
@@ -69,7 +73,7 @@ object Music {
 
     /** 권한이 있으면 재생 세션을 지켜보기 시작한다. 여러 번 불러도 된다 */
     fun start() {
-        if (!allowed()) { stop(); return }
+        if (!allowed()) { stop(); hear(); return }
         val now = active() ?: return
         if (!watching) try { msm.addOnActiveSessionsChangedListener(sessions, component, main); watching = true } catch (e: SecurityException) { return }
         pick(now)
@@ -161,6 +165,20 @@ object Music {
 
     /** 재생 중인 음악 앱 열기 */
     fun openIntent(): Intent? = track?.pkg?.let { app.packageManager.getLaunchIntentForPackage(it) }
+
+    /** 곡 정보를 못 읽을 때도 소리가 나는지는 알 수 있다. 재생/일시정지 그림을 맞추는 데 쓴다 */
+    private var hearing = false
+    private var sound = false
+    private fun hear() {
+        if (hearing) return
+        hearing = true; sound = audible()
+        app.getSystemService(AudioManager::class.java).registerAudioPlaybackCallback(object : AudioManager.AudioPlaybackCallback() {
+            override fun onPlaybackConfigChanged(l: MutableList<android.media.AudioPlaybackConfiguration>?) { main.postDelayed({ if (audible() != sound) { sound = !sound; if (controller == null) tell() } }, 250) }
+        }, main)
+    }
+
+    /** 기본 음악 앱 */
+    fun appIntent(): Intent = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun audible() = app.getSystemService(AudioManager::class.java).isMusicActive
 }

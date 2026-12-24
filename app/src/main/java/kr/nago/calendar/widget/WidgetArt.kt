@@ -109,7 +109,7 @@ class WidgetArt(private val pen: Pen) {
 
     fun head(w: Float, s: String): Bitmap = pen.bitmap(dp(w).toInt(), dp(28f).toInt()) { c -> pen.text(c, s, dp(8f), c.height * .58f, dp(12f), 600, p.soft, max = c.width - dp(16f)) }
 
-    fun music(c: Canvas, w: Float, h: Float, t: Music.Track?, ok: Boolean) {
+    fun music(c: Canvas, w: Float, h: Float, t: Music.Track?, ok: Boolean, readable: Boolean) {
         val box = panel(c, w, h); val s = minOf(dp(46f), box.height() - dp(12f)); val cy = box.centerY()
         val r = RectF(box.left + dp(8f), cy - s / 2, box.left + dp(8f) + s, cy + s / 2); val rad = dp(12f)
         pen.panel(c, r, rad, if (p.soft3d) Look.PRESSED else Look.FLAT)
@@ -117,6 +117,6 @@ class WidgetArt(private val pen: Pen) {
         else pen.icon(c, R.drawable.ic_music, r.centerX(), r.centerY(), s * .44f, p.soft)
         val x = r.right + dp(11f); val max = dp(w - 6 - 140) - x - dp(6f)
         pen.text(c, t?.title ?: if (ok) "재생 중 아님" else "뮤직", x, cy - dp(8.5f), dp(14f), 700, p.ink, max = max)
-        pen.text(c, t?.artist ?: if (ok) "음악을 틀면 보여요" else "눌러서 곡 정보 켜기", x, cy + dp(9f), dp(11.5f), 400, p.soft, max = max)
+        pen.text(c, t?.artist ?: if (ok) "음악을 틀면 보여요" else if (readable) "눌러서 곡 정보 켜기" else "눌러서 음악 앱 열기", x, cy + dp(9f), dp(11.5f), 400, p.soft, max = max)
     }
 }

@@ -82,6 +82,7 @@ fun MainActivity.settingsScreen(box: LinearLayout) = box.run {
 
     section("뮤직 컨트롤") {
         val ok = Music.allowed()
+        if (!Music.readable) { add(kit.item(R.drawable.ic_music, "재생·이전·다음", "폰에서 재생 중인 음악을 조작해요. 이 버전은 곡 제목과 앨범 그림을 읽지 않아요.")); return@section }
         add(kit.item(R.drawable.ic_music, "곡 정보와 앨범 그림", if (ok) "켜져 있어요. 음악 앱을 읽고 조작해요." else "꺼져 있어요. 지금은 재생·다음·이전만 돼요.") { if (ok) openMusicPermission() else musicGuide() })
     }
 

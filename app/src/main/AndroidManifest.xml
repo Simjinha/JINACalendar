@@ -50,11 +50,6 @@
             </intent-filter>
         </receiver>
 
-        <service android:name=".music.MusicService" android:exported="true" android:label="@string/music_service" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-            <!-- 재생 정보만 필요하므로 알림은 어떤 종류도 받지 않는다 -->
-            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|silent|ongoing"/>
-        </service>
         <service android:name=".weather.RefreshJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <provider android:name=".ui.ShareProvider" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true"/>
     </application>

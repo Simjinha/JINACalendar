@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build_offline.sh classes 를 먼저 돌린 뒤 Robolectric 테스트를 실행한다. 인자: 테스트 클래스 이름들
+# FLAVOR=full build_offline.sh classes 를 먼저 돌린 뒤(뮤직 테스트가 full 버전의 서비스를 쓴다) Robolectric 테스트를 실행한다. 인자: 테스트 클래스 이름들
 # TOOLS/rl 에 robolectric jar(lib/), 구글 저장소가 막힌 곳에서 쓰는 androidx.test 대역(stubc/), 프레임워크(sdk/)가 있어야 한다.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); TOOLS=${TOOLS:-/opt/nago}; OUT=${OUT:-$ROOT/build/offline}; RL=$TOOLS/rl

@@ -122,11 +122,23 @@ class ShotTest {
     private inline fun <reified T : View> find(v: View): T? = search(v, T::class.java)
     private fun <T : View> search(v: View, c: Class<T>): T? = if (c.isInstance(v)) c.cast(v) else (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { search(g.getChildAt(it), c) } }
 
-    @Test fun widgets() {
+    /** 곡 정보를 읽지 않는 기본 버전의 뮤직 */
+    @Test fun basicMusic() {
+        if (!want("b-")) return
+        Shadows.shadowOf(RuntimeEnvironment.getApplication().packageManager).removeService(android.content.ComponentName("kr.nago.calendar", "kr.nago.calendar.music.MusicService")); Music.track = null
+        for ((s, mode) in listOf(Style.PLANNER to "light", Style.NEU to "light", Style.SMOKE to "dark")) {
+            val a = open(s, mode); idle(); val v = a.musicCard(); a.setContentView(FrameLayout(a).apply { setBackgroundColor(a.kit.p.sheet); addView(v, FrameLayout.LayoutParams(-1, -2).apply { setMargins(40, 400, 40, 0) }) }); shot("b-${s.key}-card", a); a.finish()
+        }
+        widgetShots("b-") { it.music }
+    }
+    private fun idle() = Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+    @Test fun widgets() = widgetShots("w-") { true }
+    private fun widgetShots(pre: String, pick: (Widgets.Kind) -> Boolean) {
         val app = RuntimeEnvironment.getApplication(); val m = AppWidgetManager.getInstance(app); val sh = Shadows.shadowOf(m)
         for (s in Style.entries) for (mode in listOf("light", "dark")) for ((i, k) in Widgets.ALL.withIndex()) for (analog in listOf(false, true)) {
-            if (analog && !k.clock) continue
-            val n = "w-${s.key}-$mode-${k.cls.simpleName.lowercase().removeSuffix("widget")}${if (analog) "-analog" else ""}"; if (!want(n)) continue
+            if (analog && !k.clock || !pick(k)) continue
+            val n = "$pre${s.key}-$mode-${k.cls.simpleName.lowercase().removeSuffix("widget")}${if (analog) "-analog" else ""}"; if (!want(n)) continue
             Prefs.style = s.key; Prefs.mode = mode
             val id = 100 + i; Prefs.setWidget(id, "", "", 100, analog)
             val box = SizeF(k.w.toFloat(), k.h.toFloat()); val d = app.resources.displayMetrics.density

@@ -208,13 +208,15 @@ class Scene(private val ctx: Context, private val k: Widgets.Kind, private val i
 
     fun music(v: RemoteViews) {
         val t = Music.track
-        v.setImageViewBitmap(R.id.music_img, pen.bitmap(px(inW), px(musicH)) { art.music(it, inW, musicH, t, Music.allowed()) })
+        v.setImageViewBitmap(R.id.music_img, pen.bitmap(px(inW), px(musicH)) { art.music(it, inW, musicH, t, Music.allowed(), Music.readable) })
         v.setImageViewBitmap(R.id.m_prev, art.button(44f, R.drawable.ic_prev)); v.setImageViewBitmap(R.id.m_next, art.button(44f, R.drawable.ic_next))
-        v.setImageViewBitmap(R.id.m_play, art.button(52f, if (t?.playing == true) R.drawable.ic_pause else R.drawable.ic_play, true))
+        v.setImageViewBitmap(R.id.m_play, art.button(52f, when { t?.playing == true -> R.drawable.ic_pause; Music.allowed() -> R.drawable.ic_play; else -> R.drawable.ic_playpause }, true))
         Music.Cmd.entries.zip(listOf(R.id.m_play, R.id.m_next, R.id.m_prev)).forEach { (c, x) -> v.setOnClickPendingIntent(x, Widgets.act(ctx, "music", id, c.name)) }
         v.setContentDescription(R.id.music_open, t?.let { "${it.title}, ${it.artist}" } ?: "뮤직")
         val open = Music.openIntent()?.let { PendingIntent.getActivity(ctx, 0, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) }
-        v.setOnClickPendingIntent(R.id.music_open, open ?: Widgets.main(ctx, "music") { putExtra("tab", if (Music.allowed()) "TODAY" else "SET") })
+        // 고른 음악 앱을 여는 것은 권한이 필요 없다
+        val player = if (Music.readable) null else PendingIntent.getActivity(ctx, 1, Music.appIntent(), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        v.setOnClickPendingIntent(R.id.music_open, open ?: player ?: Widgets.main(ctx, "music") { putExtra("tab", if (Music.allowed()) "TODAY" else "SET") })
     }
 
     companion object {

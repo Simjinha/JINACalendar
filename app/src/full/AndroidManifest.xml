@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- full: 곡 제목·앨범 그림까지 보이는 버전. "알림 접근"을 선언하므로 Play 프로텍트가 폰에서 파일로 설치하는 것을 막는다(PC의 adb로 설치) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service android:name=".music.MusicService" android:exported="true" android:label="@string/music_service" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+            <!-- 재생 정보만 필요하므로 알림은 어떤 종류도 받지 않는다 -->
+            <meta-data android:name="android.service.notification.disabled_filter_types" android:value="conversations|alerting|silent|ongoing"/>
+        </service>
+    </application>
+</manifest>

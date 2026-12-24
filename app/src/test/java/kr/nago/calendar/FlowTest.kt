@@ -162,6 +162,20 @@ class FlowTest {
         assertEquals(2, shadowOf(app.getSystemService(AudioManager::class.java)).dispatchedMediaKeyEvents.size)
     }
 
+    /** 폰에서 바로 설치하는 기본 버전: 알림 접근을 아예 선언하지 않는다 */
+    @Test fun musicBasic() {
+        shadowOf(app.packageManager).removeService(ComponentName(app, MusicService::class.java))
+        assertFalse(Music.readable); assertFalse(Music.allowed()); Music.start()
+        val am = shadowOf(app.getSystemService(AudioManager::class.java)); var told = 0; val f = { told++; Unit }; Music.listen(f)
+        am.setIsMusicActive(true); am.setActivePlaybackConfigurationsFor(listOf(android.media.AudioAttributes.Builder().build()), true); idle(); assertTrue(told > 0); Music.unlisten(f)
+        val a = Robolectric.buildActivity(MainActivity::class.java).setup().get(); idle()
+        assertTrue(a.says("음악 재생 중")); assertFalse(a.views().any { it.contentDescription == "알림 접근 켜기" })
+        a.press("일시정지"); assertEquals(2, am.dispatchedMediaKeyEvents.size)
+        a.press("음악 앱 열기"); assertEquals(Intent.CATEGORY_APP_MUSIC, shadowOf(a).nextStartedActivity.selector!!.categories.single())
+        a.press("설정"); assertTrue(a.says("이 버전은 곡 제목과"))
+        act("music", 9, "NEXT"); assertEquals(4, am.dispatchedMediaKeyEvents.size); assertNotNull(Scene(app, Widgets.ALL[4], 9, SizeF(330f, 84f)).build().apply(app, android.widget.FrameLayout(app)))
+    }
+
     @Test fun musicWithPermission() {
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java)); nm.setNotificationListenerAccessGranted(ComponentName(app, MusicService::class.java), true)
         assertTrue(Music.allowed())

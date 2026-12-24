@@ -11,9 +11,13 @@ android {
         applicationId = "kr.nago.calendar"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
+
+    // basic: 폰에서 바로 설치. full: 곡 정보까지 읽지만 Play 프로텍트 때문에 PC(adb)로 설치
+    flavorDimensions += "music"
+    productFlavors { create("basic") { isDefault = true }; create("full") }
 
     // 서명 키는 저장소에 두지 않는다. 환경변수 KEYSTORE, KEYSTORE_PASS로 준다
     val ks = System.getenv("KEYSTORE")
